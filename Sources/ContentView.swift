@@ -1,3 +1,4 @@
+import WebKit
 import SwiftUI
 
 struct ContentView: View {
@@ -52,9 +53,9 @@ struct HomeView: View {
         NavigationView {
             ScrollView {
                 VStack(spacing: 18) {
-                    Image(systemName: "fish.fill")
-                        .font(.system(size: 64))
-                        .foregroundStyle(.blue)
+                    Image("Logo")
+                        .resizable().frame(width: 88, height: 88)
+                        .clipShape(RoundedRectangle(cornerRadius: 20))
                         .padding(.top, 30)
                     Text("Muse").font(.largeTitle.bold())
                     Text("全屏网页版 Muse，登录一次就能用")
@@ -84,50 +85,142 @@ struct HomeView: View {
     }
 }
 
+struct MuseAccount: Identifiable, Codable {
+    var id = UUID()
+    var name: String
+    var created = Date()
+}
+
 struct AccountView: View {
     @ObservedObject var proxy: ProxyStore
-    @State private var reloadToken = 0
+    @AppStorage("accountsJSON") private var accountsJSON = "[]"
+    @State private var openAccount: MuseAccount?
+    @State private var showCreate = false
+    @State private var newName = ""
     @State private var showProxy = false
     @State private var showWaitlist = false
 
+    var accounts: [MuseAccount] {
+        (try? JSONDecoder().decode([MuseAccount].self, from: Data(accountsJSON.utf8))) ?? []
+    }
+    func save(_ list: [MuseAccount]) {
+        if let d = try? JSONEncoder().encode(list) { accountsJSON = String(decoding: d, as: UTF8.self) }
+    }
+
     var body: some View {
         NavigationView {
-            WebView(url: AppInfo.museURL, reloadToken: $reloadToken)
-                .ignoresSafeArea(edges: .bottom)
-                .navigationTitle("账号")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button { showWaitlist = true } label: {
-                            Label("解除等候", systemImage: "clock.badge.checkmark")
-                                .font(.footnote)
-                        }
+            List {
+                if accounts.isEmpty {
+                    VStack(spacing: 10) {
+                        Image("Logo").resizable().frame(width: 64, height: 64)
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                        Text("还没有账号").font(.headline)
+                        Text("点右上角 + 创建一个账号，在官方网页登录，每个账号独立容器互不串号")
+                            .font(.footnote).foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
                     }
-                    ToolbarItemGroup(placement: .topBarTrailing) {
-                        Button { showProxy = true } label: {
-                            Image(systemName: proxy.enabled ? "network.badge.shield.half.filled" : "network")
-                        }
-                        Button { reloadToken += 1 } label: {
-                            Image(systemName: "arrow.clockwise")
-                        }
-                    }
+                    .frame(maxWidth: .infinity).padding(.vertical, 24)
                 }
-                .sheet(isPresented: $showProxy) {
-                    ProxySettingsView(proxy: proxy) { reloadToken += 1 }
-                }
-                .sheet(isPresented: $showWaitlist) {
-                    NavigationView {
-                        WebView(url: AppInfo.waitlistURL, reloadToken: .constant(0))
-                            .navigationTitle("解除等候")
-                            .navigationBarTitleDisplayMode(.inline)
-                            .toolbar {
-                                ToolbarItem(placement: .topBarTrailing) {
-                                    Button("完成") { showWaitlist = false }
-                                }
+                ForEach(accounts) { acc in
+                    Button { openAccount = acc } label: {
+                        HStack(spacing: 12) {
+                            Image("Logo").resizable().frame(width: 48, height: 48)
+                                .clipShape(RoundedRectangle(cornerRadius: 11))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(acc.name).font(.headline).foregroundColor(.primary)
+                                Text("点开全屏使用").font(.footnote).foregroundColor(.secondary)
                             }
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundColor(.secondary)
+                        }
+                        .padding(.vertical, 4)
                     }
                 }
+                .onDelete { idx in
+                    var list = accounts
+                    for i in idx {
+                        if #available(iOS 17.0, *) {
+                            WKWebsiteDataStore.remove(forIdentifier: list[i].id) { _ in }
+                        }
+                    }
+                    list.remove(atOffsets: idx)
+                    save(list)
+                }
+            }
+            .navigationTitle("账号")
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button { showWaitlist = true } label: {
+                        Label("解除等候", systemImage: "clock.badge.checkmark").font(.footnote)
+                    }
+                }
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
+                    Button { showProxy = true } label: {
+                        Image(systemName: proxy.enabled ? "network.badge.shield.half.filled" : "network")
+                    }
+                    Button { newName = "账号 \(accounts.count + 1)"; showCreate = true } label: {
+                        Image(systemName: "plus.circle.fill").font(.title3)
+                    }
+                }
+            }
+            .alert("创建账号", isPresented: $showCreate) {
+                TextField("账号名字", text: $newName)
+                Button("取消", role: .cancel) {}
+                Button("创建并登录") {
+                    let acc = MuseAccount(name: newName.isEmpty ? "账号" : newName)
+                    save(accounts + [acc])
+                    openAccount = acc
+                }
+            } message: {
+                Text("会打开 Muse 官方网页登录，这个账号单独一个容器，和其他账号互不干扰。")
+            }
+            .sheet(isPresented: $showProxy) {
+                ProxySettingsView(proxy: proxy) {}
+            }
+            .sheet(isPresented: $showWaitlist) {
+                NavigationView {
+                    WebView(url: AppInfo.waitlistURL, reloadToken: .constant(0))
+                        .navigationTitle("解除等候")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .navigationBarTrailing) {
+                                Button("完成") { showWaitlist = false }
+                            }
+                        }
+                }
+            }
+            .fullScreenCover(item: $openAccount) { acc in
+                FullscreenAccountView(account: acc, proxy: proxy)
+            }
         }
+    }
+}
+
+/// 真全屏：没有底部栏没有标题栏，只留一个小悬浮按钮返回
+struct FullscreenAccountView: View {
+    let account: MuseAccount
+    @ObservedObject var proxy: ProxyStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var reloadToken = 0
+
+    var body: some View {
+        ZStack(alignment: .bottomTrailing) {
+            WebView(url: AppInfo.museURL, reloadToken: $reloadToken,
+                    dataStore: accountDataStore(id: account.id))
+                .ignoresSafeArea()
+            Menu {
+                Button { reloadToken += 1 } label: { Label("刷新", systemImage: "arrow.clockwise") }
+                Button(role: .destructive) { dismiss() } label: { Label("返回账号列表", systemImage: "person.2.fill") }
+            } label: {
+                Image("Logo").resizable().frame(width: 40, height: 40)
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(Color.white.opacity(0.7), lineWidth: 1.5))
+                    .shadow(radius: 6, y: 2)
+            }
+            .padding(.trailing, 14).padding(.bottom, 26)
+        }
+        .statusBarHidden(true)
+        .onAppear { proxy.apply(to: accountDataStore(id: account.id)) }
     }
 }
 
@@ -155,7 +248,7 @@ struct ProxySettingsView: View {
             }
             .navigationTitle("代理设置")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button("保存") {
                         proxy.apply()
                         onApply()
@@ -177,7 +270,7 @@ struct AboutView: View {
             List {
                 Section {
                     HStack {
-                        Image(systemName: "fish.fill").foregroundStyle(.blue)
+                        Image("Logo").resizable().frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 10))
                         VStack(alignment: .leading) {
                             Text("Muse").font(.headline)
                             Text("版本 \(AppInfo.version)").foregroundStyle(.secondary)

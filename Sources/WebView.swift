@@ -9,9 +9,8 @@ final class ProxyStore: ObservableObject {
     @AppStorage("proxyHost") var host = ""
     @AppStorage("proxyPort") var port = ""
 
-    func apply() {
+    func apply(to store: WKWebsiteDataStore = .default()) {
         guard #available(iOS 17.0, *) else { return }
-        let store = WKWebsiteDataStore.default()
         guard enabled, !host.isEmpty, let p = UInt16(port) else {
             store.proxyConfigurations = []
             return
@@ -29,10 +28,11 @@ final class ProxyStore: ObservableObject {
 struct WebView: UIViewRepresentable {
     let url: URL
     @Binding var reloadToken: Int
+    var dataStore: WKWebsiteDataStore = .default()
 
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
-        config.websiteDataStore = .default()
+        config.websiteDataStore = dataStore
         config.allowsInlineMediaPlayback = true
         let web = WKWebView(frame: .zero, configuration: config)
         web.allowsBackForwardNavigationGestures = true
@@ -51,4 +51,13 @@ struct WebView: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator() }
     final class Coordinator { var lastToken = 0 }
+}
+
+
+/// 每个账号一个独立容器（iOS 17+），互不串号
+func accountDataStore(id: UUID) -> WKWebsiteDataStore {
+    if #available(iOS 17.0, *) {
+        return WKWebsiteDataStore(forIdentifier: id)
+    }
+    return .default()
 }
