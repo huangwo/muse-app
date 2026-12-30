@@ -36,5 +36,5 @@ jobs:
         run: |
           gh release create v1.0.0 Muse-1.0.0-unsigned.ipa \
             --title "Muse v1.0.0" \
-            --notes "未签名 IPA，用自己的证书或 ID 签名安装。最低 iOS 15。" || \
+            --notes "首个版本。新加：首页/账号全屏网页/关于、解除等候按钮、代理设置（iOS 17+）、首次说明弹窗、更新弹窗、iOS 26 液态玻璃底部栏可滑动。未签名 IPA，用自己的证书或 ID 签名安装。最低 iOS 15。" || \
           gh release upload v1.0.0 Muse-1.0.0-unsigned.ipa --clobber
