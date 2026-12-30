@@ -122,6 +122,10 @@ struct MuseAccount: Identifiable, Codable {
     var created = Date()
     var lastUsed: Date? = nil
     var status: String = "登录正常"
+    var planValue: String? = nil
+    var planUsed: Int? = nil
+    var extraValue: String? = nil
+    var quotaAt: Date? = nil
 }
 
 struct AccountView: View {
@@ -187,16 +191,16 @@ struct AccountView: View {
                             HStack {
                                 VStack(alignment: .leading) {
                                     Text("本周免费额度").font(.caption).foregroundColor(.secondary)
-                                    Text(quotaState).font(.footnote)
+                                    Text(acc.planValue ?? quotaState).font(.footnote)
                                 }
                                 Spacer()
                                 VStack(alignment: .leading) {
                                     Text("额外额度").font(.caption).foregroundColor(.secondary)
-                                    Text(quotaState).font(.footnote)
+                                    Text(acc.extraValue ?? quotaState).font(.footnote)
                                 }
                                 Spacer()
                             }
-                            ProgressView(value: 0).tint(.blue)
+                            ProgressView(value: Double(acc.planUsed ?? 0), total: 100).tint(.blue)
                         }
                         .padding(.vertical, 6)
                     }
@@ -300,7 +304,8 @@ struct FullscreenAccountView: View {
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             WebView(url: AppInfo.museURL, reloadToken: $reloadToken,
-                    dataStore: accountDataStore(id: account.id))
+                    dataStore: accountDataStore(id: account.id),
+                    onQuota: { d in saveQuota(account.id, d) })
                 .ignoresSafeArea()
             Menu {
                 Button { reloadToken += 1 } label: { Label("刷新", systemImage: "arrow.clockwise") }
@@ -537,4 +542,20 @@ func relative(_ d: Date?) -> String {
     guard let d else { return "刚刚使用" }
     let f = RelativeDateTimeFormatter(); f.locale = Locale(identifier: "zh_CN")
     return f.localizedString(for: d, relativeTo: Date())
+}
+
+
+func saveQuota(_ id: UUID, _ d: [String: Any]) {
+    let key = "accountsJSON"
+    let raw = UserDefaults.standard.string(forKey: key) ?? "[]"
+    var list = (try? JSONDecoder().decode([MuseAccount].self, from: Data(raw.utf8))) ?? []
+    guard let i = list.firstIndex(where: { $0.id == id }) else { return }
+    if let v = d["planValue"] as? String { list[i].planValue = v }
+    if let v = d["planUsedPercent"] as? NSNumber { list[i].planUsed = v.intValue }
+    if let v = d["extraValue"] as? String { list[i].extraValue = v }
+    list[i].quotaAt = Date()
+    list[i].status = "登录正常"
+    if let data = try? JSONEncoder().encode(list) {
+        UserDefaults.standard.set(String(decoding: data, as: UTF8.self), forKey: key)
+    }
 }

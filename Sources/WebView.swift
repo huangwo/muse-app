@@ -31,13 +31,20 @@ struct WebView: UIViewRepresentable {
     let url: URL
     @Binding var reloadToken: Int
     var dataStore: WKWebsiteDataStore = .default()
+    var onQuota: (([String: Any]) -> Void)? = nil
 
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = dataStore
+        if onQuota != nil {
+            config.userContentController.addUserScript(
+                WKUserScript(source: QuotaScript.source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            config.userContentController.add(context.coordinator, name: "quota")
+        }
         config.allowsInlineMediaPlayback = true
         let web = WKWebView(frame: .zero, configuration: config)
         web.allowsBackForwardNavigationGestures = true
+        web.navigationDelegate = context.coordinator
         web.customUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
         web.load(URLRequest(url: url))
         context.coordinator.lastToken = reloadToken
@@ -51,8 +58,18 @@ struct WebView: UIViewRepresentable {
         }
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
-    final class Coordinator { var lastToken = 0 }
+    func makeCoordinator() -> Coordinator { Coordinator(onQuota: onQuota) }
+    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+        var lastToken = 0
+        var onQuota: (([String: Any]) -> Void)?
+        init(onQuota: (([String: Any]) -> Void)?) { self.onQuota = onQuota }
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            webView.evaluateJavaScript("window.__museRefreshBackendQuota && window.__museRefreshBackendQuota(true)", completionHandler: nil)
+        }
+        func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
+            if let d = message.body as? [String: Any] { onQuota?(d) }
+        }
+    }
 }
 
 
