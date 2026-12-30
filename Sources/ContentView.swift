@@ -14,19 +14,18 @@ struct ContentView: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            Group {
-                if tab == 0 { HomeView(tab: $tab) }
-                else if tab == 1 { AccountView(proxy: proxy) }
-                else { AboutView() }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.bottom, 64)
-            GlassTabBar(tab: $tab)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, 28)
-                .padding(.bottom, 10)
+        TabView(selection: $tab) {
+            HomeView(tab: $tab)
+                .tabItem { Label("首页", systemImage: "house.fill") }
+                .tag(0)
+            AccountView(proxy: proxy)
+                .tabItem { Label("账号", systemImage: "person.crop.circle.fill") }
+                .tag(1)
+            AboutView()
+                .tabItem { Label("关于", systemImage: "info.circle.fill") }
+                .tag(2)
         }
+        .tint(.blue)
         .preferredColorScheme(.dark)
         .background(Color.black.ignoresSafeArea())
         .onAppear {
@@ -86,8 +85,7 @@ struct HomeView: View {
                         Button(current == nil ? "前往登录" : "切换账号") { tab = 1 }
                             .font(.footnote)
                     }
-                    .padding().background(Color(red: 0.11, green: 0.11, blue: 0.12))
-                    .clipShape(RoundedRectangle(cornerRadius: 20))
+                    .padding().glassCard()
                     .onTapGesture { if let c = current { openCurrent = c } else { tab = 1 } }
                     Text("版本 \(AppInfo.version)")
                         .font(.footnote).foregroundStyle(.secondary)
@@ -213,7 +211,8 @@ struct AccountView: View {
                             }
                             ProgressView(value: Double(acc.planUsed ?? 0), total: 100).tint(.blue)
                     }
-                    .padding(.vertical, 6)
+                    .padding(12)
+                    .glassCard()
                     .contentShape(Rectangle())
                     .onTapGesture { touch(acc); openAccount = acc }
                     .contextMenu {
@@ -595,6 +594,24 @@ struct GlassTabBar: View {
                 }
         )
     }
+}
+
+struct GlassCard: ViewModifier {
+    var radius: CGFloat = 20
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular, in: RoundedRectangle(cornerRadius: radius))
+        } else {
+            content.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: radius))
+        }
+        #else
+        content.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: radius))
+        #endif
+    }
+}
+extension View {
+    func glassCard(radius: CGFloat = 20) -> some View { modifier(GlassCard(radius: radius)) }
 }
 
 struct GlassBackground: ViewModifier {
