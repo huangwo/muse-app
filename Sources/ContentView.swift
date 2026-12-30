@@ -20,7 +20,7 @@ struct ContentView: View {
                 else if tab == 1 { AccountView(proxy: proxy) }
                 else { AboutView() }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).padding(.top, 60).allowsHitTesting(slow)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(.bottom, 64)
             GlassTabBar(tab: $tab)
                 .frame(maxWidth: .infinity)
@@ -212,7 +212,6 @@ struct AccountView: View {
                                 Spacer()
                             }
                             ProgressView(value: Double(acc.planUsed ?? 0), total: 100).tint(.blue)
-                        }
                     }
                     .padding(.vertical, 6)
                     .contentShape(Rectangle())
@@ -318,6 +317,7 @@ struct AccountView: View {
             }
         }
     }
+}
 
 /// 真全屏：没有底部栏没有标题栏，只留一个小悬浮按钮返回
 struct FullscreenAccountView: View {
