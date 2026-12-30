@@ -8,6 +8,8 @@ final class ProxyStore: ObservableObject {
     @AppStorage("proxyType") var type = "http"      // http / socks5
     @AppStorage("proxyHost") var host = ""
     @AppStorage("proxyPort") var port = ""
+    @AppStorage("proxyUser") var user = ""
+    @AppStorage("proxyPass") var pass = ""
 
     func apply(to store: WKWebsiteDataStore = .default()) {
         guard #available(iOS 17.0, *) else { return }

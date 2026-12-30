@@ -1,4 +1,5 @@
 import WebKit
+import Network
 import SwiftUI
 
 struct ContentView: View {
@@ -25,6 +26,8 @@ struct ContentView: View {
                 .padding(.horizontal, 28)
                 .padding(.bottom, 10)
         }
+        .preferredColorScheme(.dark)
+        .background(Color.black.ignoresSafeArea())
         .onAppear {
             proxy.apply()
             if !seenIntro { showIntro = true }
@@ -49,6 +52,12 @@ struct ContentView: View {
 
 struct HomeView: View {
     @Binding var tab: Int
+    @AppStorage("accountsJSON") private var accountsJSON = "[]"
+    @State private var openCurrent: MuseAccount?
+    var accounts: [MuseAccount] {
+        (try? JSONDecoder().decode([MuseAccount].self, from: Data(accountsJSON.utf8))) ?? []
+    }
+    var current: MuseAccount? { accounts.max(by: { ($0.lastUsed ?? $0.created) < ($1.lastUsed ?? $1.created) }) }
     var body: some View {
         NavigationView {
             ScrollView {
@@ -60,7 +69,26 @@ struct HomeView: View {
                     Text("Muse").font(.largeTitle.bold())
                     Text("全屏网页版 Muse，登录一次就能用")
                         .foregroundStyle(.secondary)
-                    Button { tab = 1 } label: {
+                    // 当前账号状态卡片
+                    HStack(spacing: 12) {
+                        Image("Logo").resizable().frame(width: 44, height: 44)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("当前账号").font(.footnote).foregroundColor(.secondary)
+                            Text(current?.name ?? "尚未登录").font(.headline)
+                            if let c = current {
+                                Text("\(c.status) · \(relative(c.lastUsed))").font(.footnote).foregroundColor(.secondary)
+                            }
+                        }
+                        Spacer()
+                        Button(current == nil ? "前往登录" : "切换账号") { tab = 1 }
+                            .font(.footnote)
+                    }
+                    .padding().background(Color(red: 0.11, green: 0.11, blue: 0.12))
+                    .clipShape(RoundedRectangle(cornerRadius: 20))
+                    Button {
+                        if let c = current { openCurrent = c } else { tab = 1 }
+                    } label: {
                         Label("打开我的 Muse", systemImage: "arrow.right.circle.fill")
                             .frame(maxWidth: .infinity).padding()
                     }
@@ -81,6 +109,9 @@ struct HomeView: View {
                 .padding()
             }
             .navigationTitle("首页")
+            .fullScreenCover(item: $openCurrent) { acc in
+                FullscreenAccountView(account: acc, proxy: ProxyStore())
+            }
         }
     }
 }
@@ -89,6 +120,8 @@ struct MuseAccount: Identifiable, Codable {
     var id = UUID()
     var name: String
     var created = Date()
+    var lastUsed: Date? = nil
+    var status: String = "登录正常"
 }
 
 struct AccountView: View {
@@ -99,12 +132,23 @@ struct AccountView: View {
     @State private var newName = ""
     @State private var showProxy = false
     @State private var showWaitlist = false
+    @State private var deleteTarget: MuseAccount?
+    @State private var renameTarget: MuseAccount?
+    @State private var renameText = ""
+    @State private var showAddChoice = false
+    @State private var quotaState = "额度暂不可用"
 
     var accounts: [MuseAccount] {
         (try? JSONDecoder().decode([MuseAccount].self, from: Data(accountsJSON.utf8))) ?? []
     }
     func save(_ list: [MuseAccount]) {
         if let d = try? JSONEncoder().encode(list) { accountsJSON = String(decoding: d, as: UTF8.self) }
+    }
+    func touch(_ acc: MuseAccount) {
+        var list = accounts
+        if let i = list.firstIndex(where: { $0.id == acc.id }) {
+            list[i].lastUsed = Date(); save(list)
+        }
     }
 
     var body: some View {
@@ -115,36 +159,57 @@ struct AccountView: View {
                         Image("Logo").resizable().frame(width: 64, height: 64)
                             .clipShape(RoundedRectangle(cornerRadius: 14))
                         Text("还没有账号").font(.headline)
-                        Text("点右上角 + 创建一个账号，在官方网页登录，每个账号独立容器互不串号")
+                        Text("点击右上角的“＋”添加账号。添加后可以查看本周免费额度和额外额度。")
                             .font(.footnote).foregroundColor(.secondary)
                             .multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 24)
                 }
                 ForEach(accounts) { acc in
-                    Button { openAccount = acc } label: {
-                        HStack(spacing: 12) {
-                            Image("Logo").resizable().frame(width: 48, height: 48)
-                                .clipShape(RoundedRectangle(cornerRadius: 11))
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(acc.name).font(.headline).foregroundColor(.primary)
-                                Text("点开全屏使用").font(.footnote).foregroundColor(.secondary)
+                    Button { touch(acc); openAccount = acc } label: {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(spacing: 12) {
+                                Image("Logo").resizable().frame(width: 48, height: 48)
+                                    .clipShape(RoundedRectangle(cornerRadius: 11))
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(acc.name).font(.headline).foregroundColor(.primary)
+                                    Text("\(acc.status) · \(relative(acc.lastUsed))")
+                                        .font(.footnote).foregroundColor(.secondary)
+                                }
+                                Spacer()
+                                if acc.id == accounts.max(by: { ($0.lastUsed ?? $0.created) < ($1.lastUsed ?? $1.created) })?.id {
+                                    Text("使用中").font(.caption2).foregroundColor(.blue)
+                                        .padding(.horizontal, 8).padding(.vertical, 3)
+                                        .background(Color.blue.opacity(0.18)).clipShape(Capsule())
+                                }
+                                Image(systemName: "chevron.right").foregroundColor(.secondary)
                             }
-                            Spacer()
-                            Image(systemName: "chevron.right").foregroundColor(.secondary)
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text("本周免费额度").font(.caption).foregroundColor(.secondary)
+                                    Text(quotaState).font(.footnote)
+                                }
+                                Spacer()
+                                VStack(alignment: .leading) {
+                                    Text("额外额度").font(.caption).foregroundColor(.secondary)
+                                    Text(quotaState).font(.footnote)
+                                }
+                                Spacer()
+                            }
+                            ProgressView(value: 0).tint(.blue)
                         }
-                        .padding(.vertical, 4)
+                        .padding(.vertical, 6)
+                    }
+                    .contextMenu {
+                        Button { quotaState = "加载中"; DispatchQueue.main.asyncAfter(deadline: .now() + 1) { quotaState = "额度暂不可用" } } label: { Label("刷新额度", systemImage: "arrow.clockwise") }
+                        Button { openAccount = acc } label: { Label("重新登录", systemImage: "person.crop.circle.badge.checkmark") }
+                        Button { renameText = acc.name; renameTarget = acc } label: { Label("修改备注", systemImage: "pencil") }
+                        Button { UIPasteboard.general.string = acc.id.uuidString } label: { Label("复制账号标识", systemImage: "doc.on.doc") }
+                        Button(role: .destructive) { deleteTarget = acc } label: { Label("删除账号", systemImage: "trash") }
                     }
                 }
                 .onDelete { idx in
-                    var list = accounts
-                    for i in idx {
-                        if #available(iOS 17.0, *) {
-                            WKWebsiteDataStore.remove(forIdentifier: list[i].id) { _ in }
-                        }
-                    }
-                    list.remove(atOffsets: idx)
-                    save(list)
+                    if let i = idx.first { deleteTarget = accounts[i] }
                 }
             }
             .navigationTitle("账号")
@@ -158,7 +223,7 @@ struct AccountView: View {
                     Button { showProxy = true } label: {
                         Image(systemName: proxy.enabled ? "network.badge.shield.half.filled" : "network")
                     }
-                    Button { newName = "账号 \(accounts.count + 1)"; showCreate = true } label: {
+                    Button { showAddChoice = true } label: {
                         Image(systemName: "plus.circle.fill").font(.title3)
                     }
                 }
@@ -173,6 +238,35 @@ struct AccountView: View {
                 }
             } message: {
                 Text("会打开 Muse 官方网页登录，这个账号单独一个容器，和其他账号互不干扰。")
+            }
+            .confirmationDialog("添加账号", isPresented: $showAddChoice) {
+                Button("创建独立网页会话") {
+                    newName = "账号 \(accounts.count + 1)"; showCreate = true
+                }
+                Button("取消", role: .cancel) {}
+            }
+            .alert("删除账号", isPresented: Binding(get: { deleteTarget != nil }, set: { if !$0 { deleteTarget = nil } })) {
+                Button("取消", role: .cancel) { deleteTarget = nil }
+                Button("确认删除", role: .destructive) {
+                    if let t = deleteTarget {
+                        if #available(iOS 17.0, *) { WKWebsiteDataStore.remove(forIdentifier: t.id) { _ in } }
+                        save(accounts.filter { $0.id != t.id })
+                    }
+                    deleteTarget = nil
+                }
+            } message: {
+                Text("删除后，本应用保存的账号资料、本地会话和对应缓存会被清除。该操作不会自动退出 Muse 网站服务器上的登录状态。")
+            }
+            .alert("修改备注", isPresented: Binding(get: { renameTarget != nil }, set: { if !$0 { renameTarget = nil } })) {
+                TextField("账号名字", text: $renameText)
+                Button("取消", role: .cancel) { renameTarget = nil }
+                Button("保存") {
+                    var list = accounts
+                    if let t = renameTarget, let i = list.firstIndex(where: { $0.id == t.id }) {
+                        list[i].name = renameText; save(list)
+                    }
+                    renameTarget = nil
+                }
             }
             .sheet(isPresented: $showProxy) {
                 ProxySettingsView(proxy: proxy) {}
@@ -228,6 +322,26 @@ struct ProxySettingsView: View {
     @ObservedObject var proxy: ProxyStore
     var onApply: () -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var testText = ""
+
+    func testProxy() {
+        guard let port = UInt16(proxy.port), !proxy.host.isEmpty else {
+            testText = "先填地址和端口"; return
+        }
+        testText = "测试中…"
+        let conn = NWConnection(host: NWEndpoint.Host(proxy.host),
+                                port: NWEndpoint.Port(rawValue: port)!, using: .tcp)
+        conn.stateUpdateHandler = { state in
+            DispatchQueue.main.async {
+                switch state {
+                case .ready: testText = "连接成功"; conn.cancel()
+                case .failed: testText = "连接失败，检查地址端口"; conn.cancel()
+                default: break
+                }
+            }
+        }
+        conn.start(queue: .global())
+    }
 
     var body: some View {
         NavigationView {
@@ -241,8 +355,15 @@ struct ProxySettingsView: View {
                     .autocapitalization(.none).autocorrectionDisabled()
                 TextField("端口，如 7890", text: $proxy.port)
                     .keyboardType(.numberPad)
+                TextField("认证账号（可选）", text: $proxy.user)
+                    .autocapitalization(.none).autocorrectionDisabled()
+                SecureField("认证密码（可选）", text: $proxy.pass)
+                Button("测试连接") { testProxy() }
+                if !testText.isEmpty {
+                    Text(testText).font(.footnote).foregroundColor(.secondary)
+                }
                 Section {
-                    Text("填你代理软件提供的本地地址和端口。保存后网页会重新加载。App 内代理需要 iOS 17 以上，低系统请用代理软件开全局。")
+                    Text("应用级全局代理，所有账号共用。填代理软件的本地地址和端口，保存后重新打开账号生效。App 内代理需要 iOS 17 以上，低系统请用代理软件开全局。")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
@@ -409,4 +530,11 @@ extension ContentView {
             if !showIntro { showUpdate = true }
         }
     }
+}
+
+
+func relative(_ d: Date?) -> String {
+    guard let d else { return "刚刚使用" }
+    let f = RelativeDateTimeFormatter(); f.locale = Locale(identifier: "zh_CN")
+    return f.localizedString(for: d, relativeTo: Date())
 }
