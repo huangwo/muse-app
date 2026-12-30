@@ -318,7 +318,6 @@ struct AccountView: View {
             }
         }
     }
-}
 
 /// 真全屏：没有底部栏没有标题栏，只留一个小悬浮按钮返回
 struct FullscreenAccountView: View {
