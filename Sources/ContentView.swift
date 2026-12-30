@@ -7,6 +7,7 @@ struct ContentView: View {
     @AppStorage("dismissedUpdate") private var dismissedUpdate = ""
     @State private var showIntro = false
     @State private var updateVersion = ""
+    @State private var updateNotes = ""
     @State private var showUpdate = false
     @Environment(\.openURL) private var openURL
 
@@ -40,7 +41,7 @@ struct ContentView: View {
             }
             Button("稍后安装", role: .cancel) { dismissedUpdate = updateVersion }
         } message: {
-            Text("新版本已发布，下载未签名 IPA 后用自己的证书或 ID 签名覆盖安装。点稍后安装，这个版本就不再弹窗提醒。")
+            Text(updateNotes.isEmpty ? "新版本已发布，下载未签名 IPA 后用自己的证书或 ID 签名覆盖安装。点稍后安装，这个版本就不再弹窗提醒。" : updateNotes + "\n\n点稍后安装，这个版本就不再弹窗提醒。")
         }
     }
 }
@@ -311,6 +312,7 @@ extension ContentView {
         if v.compare(AppInfo.version, options: .numeric) == .orderedDescending,
            v != dismissedUpdate {
             updateVersion = v
+            updateNotes = (json["body"] as? String) ?? ""
             if !showIntro { showUpdate = true }
         }
     }
