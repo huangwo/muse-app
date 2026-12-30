@@ -23,6 +23,7 @@ struct ContentView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(.bottom, 64)
             GlassTabBar(tab: $tab)
+                .frame(maxWidth: .infinity)
                 .padding(.horizontal, 28)
                 .padding(.bottom, 10)
         }
@@ -177,8 +178,7 @@ struct AccountView: View {
                     .frame(maxWidth: .infinity).padding(.vertical, 24)
                 }
                 ForEach(accounts) { acc in
-                    Button { touch(acc); openAccount = acc } label: {
-                        VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 10) {
                             HStack(spacing: 12) {
                                 Image("Logo").resizable().frame(width: 48, height: 48)
                                     .clipShape(RoundedRectangle(cornerRadius: 11))
@@ -193,6 +193,10 @@ struct AccountView: View {
                                         .padding(.horizontal, 8).padding(.vertical, 3)
                                         .background(Color.blue.opacity(0.18)).clipShape(Capsule())
                                 }
+                                Button { deleteTarget = acc } label: {
+                                    Image(systemName: "trash").foregroundColor(.red)
+                                }
+                                .buttonStyle(.borderless)
                                 Image(systemName: "chevron.right").foregroundColor(.secondary)
                             }
                             HStack {
@@ -209,8 +213,10 @@ struct AccountView: View {
                             }
                             ProgressView(value: Double(acc.planUsed ?? 0), total: 100).tint(.blue)
                         }
-                        .padding(.vertical, 6)
                     }
+                    .padding(.vertical, 6)
+                    .contentShape(Rectangle())
+                    .onTapGesture { touch(acc); openAccount = acc }
                     .contextMenu {
                         Button { UserDefaults.standard.set(acc.id.uuidString, forKey: "defaultAccountId") } label: { Label("设置为默认账号", systemImage: "star.fill") }
                         Button { quotaState = "加载中"; preloadToken += 1; DispatchQueue.main.asyncAfter(deadline: .now() + 8) { quotaState = "额度暂不可用" } } label: { Label("刷新额度", systemImage: "arrow.clockwise") }
@@ -530,41 +536,39 @@ struct GlassTabBar: View {
     let items = [("首页", "house.fill"), ("账号", "person.crop.circle.fill"), ("关于", "info.circle.fill")]
 
     var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width / 3
-            ZStack(alignment: .leading) {
-                Capsule()
-                    .fill(Color.blue.opacity(0.22))
-                    .frame(width: w - 8, height: 46)
-                    .offset(x: CGFloat(tab) * w + 4 + dragX)
-                    .animation(.spring(response: 0.35, dampingFraction: 0.8), value: tab)
-                HStack(spacing: 0) {
-                    ForEach(0..<3, id: \.self) { i in
-                        Button { tab = i } label: {
-                            VStack(spacing: 2) {
-                                Image(systemName: items[i].1)
-                                Text(items[i].0).font(.caption2)
-                            }
-                            .frame(width: w, height: 54)
-                            .foregroundColor(tab == i ? .blue : .secondary)
+        let total = UIScreen.main.bounds.width - 56
+        let w = total / 3
+        ZStack(alignment: .leading) {
+            Capsule()
+                .fill(Color.blue.opacity(0.22))
+                .frame(width: w - 8, height: 46)
+                .offset(x: CGFloat(tab) * w + 4 + dragX)
+                .animation(.spring(response: 0.35, dampingFraction: 0.8), value: tab)
+            HStack(spacing: 0) {
+                ForEach(0..<3, id: \.self) { i in
+                    Button { tab = i } label: {
+                        VStack(spacing: 2) {
+                            Image(systemName: items[i].1)
+                            Text(items[i].0).font(.caption2)
                         }
+                        .frame(width: w, height: 54)
+                        .foregroundColor(tab == i ? .blue : .secondary)
                     }
                 }
             }
-            .gesture(
-                DragGesture(minimumDistance: 8)
-                    .onChanged { v in
-                        dragX = max(-w, min(w, v.translation.width))
-                    }
-                    .onEnded { v in
-                        let step = Int((v.translation.width / w).rounded())
-                        tab = max(0, min(2, tab + step))
-                        dragX = 0
-                    }
-            )
         }
-        .frame(height: 54)
+        .frame(width: total, height: 54)
+        .clipped()
         .modifier(GlassBackground())
+        .gesture(
+            DragGesture(minimumDistance: 8)
+                .onChanged { v in dragX = max(-w, min(w, v.translation.width)) }
+                .onEnded { v in
+                    let step = Int((v.translation.width / w).rounded())
+                    tab = max(0, min(2, tab + step))
+                    dragX = 0
+                }
+        )
     }
 }
 
