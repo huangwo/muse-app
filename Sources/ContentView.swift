@@ -54,10 +54,11 @@ struct HomeView: View {
     @Binding var tab: Int
     @AppStorage("accountsJSON") private var accountsJSON = "[]"
     @State private var openCurrent: MuseAccount?
+    @AppStorage("defaultAccountId") private var defaultAccountId = ""
     var accounts: [MuseAccount] {
         (try? JSONDecoder().decode([MuseAccount].self, from: Data(accountsJSON.utf8))) ?? []
     }
-    var current: MuseAccount? { accounts.max(by: { ($0.lastUsed ?? $0.created) < ($1.lastUsed ?? $1.created) }) }
+    var current: MuseAccount? { accounts.first { $0.id.uuidString == defaultAccountId } ?? accounts.max(by: { ($0.lastUsed ?? $0.created) < ($1.lastUsed ?? $1.created) }) }
     var body: some View {
         NavigationView {
             ScrollView {
@@ -74,7 +75,7 @@ struct HomeView: View {
                         Image("Logo").resizable().frame(width: 44, height: 44)
                             .clipShape(RoundedRectangle(cornerRadius: 10))
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("当前账号").font(.footnote).foregroundColor(.secondary)
+                            Text("默认账号").font(.footnote).foregroundColor(.secondary)
                             Text(current?.name ?? "尚未登录").font(.headline)
                             if let c = current {
                                 Text("\(c.status) · \(relative(c.lastUsed))").font(.footnote).foregroundColor(.secondary)
@@ -86,23 +87,7 @@ struct HomeView: View {
                     }
                     .padding().background(Color(red: 0.11, green: 0.11, blue: 0.12))
                     .clipShape(RoundedRectangle(cornerRadius: 20))
-                    Button {
-                        if let c = current { openCurrent = c } else { tab = 1 }
-                    } label: {
-                        Label("打开我的 Muse", systemImage: "arrow.right.circle.fill")
-                            .frame(maxWidth: .infinity).padding()
-                    }
-                    .buttonStyle(.borderedProminent)
-                    Link(destination: AppInfo.waitlistURL) {
-                        Label("注册卡等候？点这里解除", systemImage: "clock.badge.checkmark")
-                            .frame(maxWidth: .infinity).padding()
-                    }
-                    .buttonStyle(.bordered)
-                    Link(destination: AppInfo.douyinURL) {
-                        Label("作者抖音 @慌我", systemImage: "music.note")
-                            .frame(maxWidth: .infinity).padding()
-                    }
-                    .buttonStyle(.bordered)
+                    .onTapGesture { if let c = current { openCurrent = c } else { tab = 1 } }
                     Text("版本 \(AppInfo.version)")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
@@ -159,6 +144,27 @@ struct AccountView: View {
     var body: some View {
         NavigationView {
             List {
+                if !accounts.isEmpty {
+                    Section("账号概览") {
+                        let normal = accounts.filter { $0.status == "登录正常" }.count
+                        HStack {
+                            Label("共 \(accounts.count) 个账号", systemImage: "person.2.fill")
+                            Spacer()
+                            Text(normal == accounts.count ? "全部正常" : "\(normal) 个正常 · \(accounts.count - normal) 个异常")
+                                .foregroundColor(normal == accounts.count ? .green : .orange)
+                        }
+                        if let best = accounts.filter({ $0.planUsed != nil }).min(by: { ($0.planUsed ?? 100) < ($1.planUsed ?? 100) }) {
+                            HStack {
+                                Label("周额度最多", systemImage: "chart.bar.fill")
+                                Spacer()
+                                Text("\(best.name) · 剩余 \(100 - (best.planUsed ?? 0))%")
+                                    .foregroundColor(.secondary)
+                            }
+                        } else {
+                            Text("周额度读取中…").foregroundColor(.secondary)
+                        }
+                    }
+                }
                 if accounts.isEmpty {
                     VStack(spacing: 10) {
                         Image("Logo").resizable().frame(width: 64, height: 64)
@@ -183,7 +189,7 @@ struct AccountView: View {
                                 }
                                 Spacer()
                                 if acc.id == accounts.max(by: { ($0.lastUsed ?? $0.created) < ($1.lastUsed ?? $1.created) })?.id {
-                                    Text("使用中").font(.caption2).foregroundColor(.blue)
+                                    Text("默认").font(.caption2).foregroundColor(.blue)
                                         .padding(.horizontal, 8).padding(.vertical, 3)
                                         .background(Color.blue.opacity(0.18)).clipShape(Capsule())
                                 }
@@ -206,6 +212,7 @@ struct AccountView: View {
                         .padding(.vertical, 6)
                     }
                     .contextMenu {
+                        Button { UserDefaults.standard.set(acc.id.uuidString, forKey: "defaultAccountId") } label: { Label("设置为默认账号", systemImage: "star.fill") }
                         Button { quotaState = "加载中"; preloadToken += 1; DispatchQueue.main.asyncAfter(deadline: .now() + 8) { quotaState = "额度暂不可用" } } label: { Label("刷新额度", systemImage: "arrow.clockwise") }
                         Button { openAccount = acc } label: { Label("重新登录", systemImage: "person.crop.circle.badge.checkmark") }
                         Button { renameText = acc.name; renameTarget = acc } label: { Label("修改备注", systemImage: "pencil") }
@@ -403,6 +410,15 @@ struct AboutView: View {
     @State private var updateText = ""
     @State private var checking = false
     @State private var latestURL: URL?
+    @AppStorage("accountsJSON") private var accountsJSON = "[]"
+    @State private var exportDoc: BackupDocument?
+    @State private var showExporter = false
+    @State private var showImporter = false
+    @State private var backupText = ""
+    @State private var backupPassword = ""
+    @State private var showExportPassword = false
+    @State private var importDataPending: Data?
+    @State private var showImportPassword = false
 
     var body: some View {
         NavigationView {
@@ -434,6 +450,23 @@ struct AboutView: View {
                         }
                     }
                 }
+                Section("设置 · 备份") {
+                    Button {
+                        let accounts = (try? JSONDecoder().decode([MuseAccount].self, from: Data(accountsJSON.utf8))) ?? []
+                        BackupManager.exportData(accounts: accounts) { data in
+                            if let data { exportDoc = BackupDocument(data: data); showExporter = true }
+                            else { backupText = "导出失败" }
+                        }
+                    } label: { Label("导出备份", systemImage: "square.and.arrow.up") }
+                    Button { showImporter = true } label: {
+                        Label("导入备份", systemImage: "square.and.arrow.down")
+                    }
+                    if !backupText.isEmpty {
+                        Text(backupText).font(.footnote).foregroundColor(.secondary)
+                    }
+                    Text("备份为 Muse 专属格式 .musebackup，包含账号和登录状态，请勿发给别人。")
+                        .font(.footnote).foregroundColor(.secondary)
+                }
                 Section("链接") {
                     Link(destination: AppInfo.repoURL) {
                         Label("开源仓库（GitHub）", systemImage: "chevron.left.forwardslash.chevron.right")
@@ -451,6 +484,19 @@ struct AboutView: View {
                 }
             }
             .navigationTitle("关于")
+            .fileExporter(isPresented: $showExporter, document: exportDoc,
+                          contentType: .json, defaultFilename: "Muse备份.musebackup") { result in
+                if case .success = result { backupText = "导出成功" }
+            }
+            .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json, .data]) { result in
+                guard case .success(let url) = result,
+                      url.startAccessingSecurityScopedResource(),
+                      let data = try? Data(contentsOf: url) else {
+                    backupText = "导入失败"; return
+                }
+                url.stopAccessingSecurityScopedResource()
+                BackupManager.importData(data) { backupText = $0 }
+            }
         }
     }
 

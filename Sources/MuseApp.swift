@@ -13,5 +13,5 @@ enum AppInfo {
     static let latestReleaseAPI = URL(string: "https://api.github.com/repos/huangwo/muse-ios-app/releases/latest")!
     static let museURL = URL(string: "https://muse.ai")!
     static let waitlistURL = URL(string: "https://zonghengmuse.xyz")!
-    static let douyinURL = URL(string: "https://www.douyin.com/search/hwrrrr2077")!
+    static let douyinURL = URL(string: "https://v.douyin.com/tXwtZT6Wh4o/")!
 }
