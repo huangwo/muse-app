@@ -3,6 +3,12 @@ import SwiftUI
 struct ContentView: View {
     @State private var tab = 0
     @StateObject private var proxy = ProxyStore()
+    @AppStorage("seenIntro") private var seenIntro = false
+    @AppStorage("dismissedUpdate") private var dismissedUpdate = ""
+    @State private var showIntro = false
+    @State private var updateVersion = ""
+    @State private var showUpdate = false
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -17,7 +23,25 @@ struct ContentView: View {
                 .padding(.horizontal, 28)
                 .padding(.bottom, 10)
         }
-        .onAppear { proxy.apply() }
+        .onAppear {
+            proxy.apply()
+            if !seenIntro { showIntro = true }
+            Task { await checkUpdateOnLaunch() }
+        }
+        .alert("欢迎使用 Muse", isPresented: $showIntro) {
+            Button("知道了") { seenIntro = true }
+        } message: {
+            Text("软件说明：这是全屏网页版 Muse 壳 App，首页 / 账号 / 关于三页。账号页登录 Muse 官网账号即可使用，左上角可打开解除等候网站，右上角可设置代理（iOS 17+）。\n\n制作者：慌我（抖音 @慌我）\n本 App 为第三方作品，不是 Meta 官方应用。")
+        }
+        .alert("发现新版本 \(updateVersion)", isPresented: $showUpdate) {
+            Button("前往下载") {
+                dismissedUpdate = updateVersion
+                openURL(URL(string: "https://github.com/huangwo/muse-ios-app/releases/latest")!)
+            }
+            Button("稍后安装", role: .cancel) { dismissedUpdate = updateVersion }
+        } message: {
+            Text("新版本已发布，下载未签名 IPA 后用自己的证书或 ID 签名覆盖安装。点稍后安装，这个版本就不再弹窗提醒。")
+        }
     }
 }
 
@@ -273,6 +297,21 @@ struct GlassBackground: ViewModifier {
             content.background(.ultraThinMaterial, in: Capsule())
                 .overlay(Capsule().stroke(Color.secondary.opacity(0.25)))
                 .shadow(radius: 8, y: 2)
+        }
+    }
+}
+
+
+extension ContentView {
+    func checkUpdateOnLaunch() async {
+        guard let (data, _) = try? await URLSession.shared.data(from: AppInfo.latestReleaseAPI),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let tag = json["tag_name"] as? String else { return }
+        let v = tag.replacingOccurrences(of: "v", with: "")
+        if v.compare(AppInfo.version, options: .numeric) == .orderedDescending,
+           v != dismissedUpdate {
+            updateVersion = v
+            if !showIntro { showUpdate = true }
         }
     }
 }
