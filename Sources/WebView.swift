@@ -46,7 +46,7 @@ struct WebView: UIViewRepresentable {
         web.allowsBackForwardNavigationGestures = true
         web.navigationDelegate = context.coordinator
         web.customUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
-        web.load(URLRequest(url: url))
+        web.load(URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 30))
         context.coordinator.lastToken = reloadToken
         return web
     }
@@ -54,7 +54,7 @@ struct WebView: UIViewRepresentable {
     func updateUIView(_ web: WKWebView, context: Context) {
         if context.coordinator.lastToken != reloadToken {
             context.coordinator.lastToken = reloadToken
-            web.load(URLRequest(url: url))
+            web.load(URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 30))
         }
     }
 
