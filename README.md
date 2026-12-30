@@ -6,6 +6,6 @@
 - 内置 HTTP / SOCKS5 代理设置（iOS 17+）
 - 关于页可检查更新、查看本仓库、作者抖音 @慌我
 
-未签名 IPA 在 Releases 下载，用自己的证书或 ID 签名安装。最低 iOS 17。
+未签名 IPA 在 Releases 下载，用自己的证书或 ID 签名安装。最低 iOS 15。
 
 本 App 是第三方网页壳，不是 Meta 官方应用。
