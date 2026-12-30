@@ -599,6 +599,7 @@ struct GlassTabBar: View {
 
 struct GlassBackground: ViewModifier {
     func body(content: Content) -> some View {
+        #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
             content.glassEffect(.regular.interactive(), in: Capsule())
         } else {
@@ -606,6 +607,13 @@ struct GlassBackground: ViewModifier {
                 .overlay(Capsule().stroke(Color.secondary.opacity(0.25)))
                 .shadow(radius: 8, y: 2)
         }
+        #else
+        if true {
+            content.background(.ultraThinMaterial, in: Capsule())
+                .overlay(Capsule().stroke(Color.secondary.opacity(0.25)))
+                .shadow(radius: 8, y: 2)
+        }
+        #endif
     }
 }
 
