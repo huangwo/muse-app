@@ -141,6 +141,7 @@ struct AccountView: View {
     @State private var renameText = ""
     @State private var showAddChoice = false
     @State private var quotaState = "额度暂不可用"
+    @State private var preloadToken = 0
 
     var accounts: [MuseAccount] {
         (try? JSONDecoder().decode([MuseAccount].self, from: Data(accountsJSON.utf8))) ?? []
@@ -205,7 +206,7 @@ struct AccountView: View {
                         .padding(.vertical, 6)
                     }
                     .contextMenu {
-                        Button { quotaState = "加载中"; DispatchQueue.main.asyncAfter(deadline: .now() + 1) { quotaState = "额度暂不可用" } } label: { Label("刷新额度", systemImage: "arrow.clockwise") }
+                        Button { quotaState = "加载中"; preloadToken += 1; DispatchQueue.main.asyncAfter(deadline: .now() + 8) { quotaState = "额度暂不可用" } } label: { Label("刷新额度", systemImage: "arrow.clockwise") }
                         Button { openAccount = acc } label: { Label("重新登录", systemImage: "person.crop.circle.badge.checkmark") }
                         Button { renameText = acc.name; renameTarget = acc } label: { Label("修改备注", systemImage: "pencil") }
                         Button { UIPasteboard.general.string = acc.id.uuidString } label: { Label("复制账号标识", systemImage: "doc.on.doc") }
@@ -216,6 +217,18 @@ struct AccountView: View {
                     if let i = idx.first { deleteTarget = accounts[i] }
                 }
             }
+            .background(
+                // 预加载每个账号网页（不点进去也读额度）
+                ZStack {
+                    ForEach(accounts) { acc in
+                        WebView(url: AppInfo.museURL, reloadToken: $preloadToken,
+                                dataStore: accountDataStore(id: acc.id),
+                                onQuota: { d in saveQuota(acc.id, d) })
+                            .frame(width: 2, height: 2).opacity(0.01)
+                    }
+                }
+            )
+            .onAppear { preloadToken += 1 }
             .navigationTitle("账号")
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
