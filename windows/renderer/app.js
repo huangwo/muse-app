@@ -2,16 +2,16 @@
 
 const MUSE_URL = 'https://muse.ai';
 const WAITLIST_URL = 'https://zonghengmuse.xyz';
-const RELEASES_API = 'https://api.github.com/repos/huangwo/muse-app/releases/latest';
+const RELEASES_API = 'https://api.github.com/repos/huangwo/muse-app/releases';
 const RELEASES_PAGE = 'https://github.com/huangwo/muse-app/releases/latest';
 const AVATAR_COLORS = [
-  '#0a84ff', '#bf5af2', '#ff6482', '#ff9f0a', '#30d158',
-  '#64d2ff', '#ffd60a', '#ff453a', '#5e5ce6', '#ac8e68',
+  '#4f7cac', '#7d6ba8', '#a86a7d', '#b07d4f', '#5f8d6e',
+  '#5b8a99', '#a89a5b', '#a85f5f', '#6a6fa8', '#8a7a66',
 ];
 
 let accounts = []; // 数组顺序即显示顺序，第一个是默认账号
 let settings = { proxy: { enabled: false, type: 'http', host: '', port: '', user: '', pass: '' } };
-let appVersion = '1.0.0';
+let appVersion = '1.0.1';
 let quotaState = '额度暂不可用';
 let currentView = 'home'; // web | home | accounts | about | waitlist
 let activeAccountId = null; // 主区域当前显示的账号
@@ -22,6 +22,32 @@ const quotaTimers = new Map(); // accountId -> interval id
 let preloadQueueTimer = null;
 
 const $ = (sel) => document.querySelector(sel);
+
+// 线性 SVG 图标（stroke=currentColor），不用表情符号
+function svgIcon(paths, filled) {
+  return '<svg class="icon" viewBox="0 0 24 24" ' +
+    (filled
+      ? 'fill="currentColor">'
+      : 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">') +
+    paths + '</svg>';
+}
+const ICONS = {
+  trash: svgIcon('<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>'),
+  ellipsis: svgIcon('<circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/>', true),
+  chevronRight: svgIcon('<path d="M9 5l7 7-7 7"/>'),
+  users: svgIcon('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 6.6"/><path d="M17.5 15.3c2 .6 3.5 2.2 4 4.7"/>'),
+  chart: svgIcon('<path d="M5 20v-6M12 20V6M19 20v-9"/><path d="M3 20h18"/>'),
+  clock: svgIcon('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>'),
+  external: svgIcon('<path d="M14 4h6v6"/><path d="M20 4L11 13"/><path d="M19 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h6"/>'),
+  star: svgIcon('<path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z"/>'),
+  refresh: svgIcon('<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/>'),
+  user: svgIcon('<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1-3.8 4-5.5 7.5-5.5s6.5 1.7 7.5 5.5"/>'),
+  pencil: svgIcon('<path d="M16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1 1-4z"/><path d="M14.5 6.5l3 3"/>'),
+  copy: svgIcon('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'),
+  check: svgIcon('<path d="M4 12.5l5 5L20 6.5"/>'),
+};
+
+
 
 function esc(s) {
   return String(s == null ? '' : s)
@@ -60,7 +86,7 @@ function avatarColor(acc) {
 
 function avatarHTML(acc, small) {
   const initial = esc((acc.name || 'M').trim().charAt(0).toUpperCase() || 'M');
-  return `<span class="avatar${small ? ' small' : ''}" style="background:linear-gradient(135deg, ${avatarColor(acc)}, ${avatarColor(acc)}cc)">${initial}</span>`;
+  return `<span class="avatar${small ? ' small' : ''}" style="background:${avatarColor(acc)}">${initial}</span>`;
 }
 
 function quotaBarClass(pct) {
@@ -141,9 +167,9 @@ function accountCardHTML(acc, index, detailed) {
       <div class="progress"><div class="${quotaBarClass(pct)}" style="width:${pct}%"></div></div>`;
   }
   const actions = detailed
-    ? `<button class="icon-btn red" data-action="delete" title="删除账号">🗑</button>
-       <button class="icon-btn" data-action="menu" title="更多操作">⋯</button>`
-    : '<span class="chevron">›</span>';
+    ? `<button class="icon-btn red" data-action="delete" title="删除账号">${ICONS.trash}</button>
+       <button class="icon-btn" data-action="menu" title="更多操作">${ICONS.ellipsis}</button>`
+    : '<span class="chevron">' + ICONS.chevronRight + '</span>';
   return `
     <div class="card account-card${acc.id === activeAccountId ? ' is-active' : ''}" data-id="${acc.id}" ${detailed ? 'draggable="true" title="拖拽排序，排在最顶上的是默认账号"' : ''}>
       <div class="account-row">
@@ -169,13 +195,13 @@ function overviewHTML() {
     <div class="card">
       <div class="card-title">账号概览</div>
       <div class="overview-row">
-        <span>👥 共 ${accounts.length} 个账号</span>
+        <span class="label">${ICONS.users}共 ${accounts.length} 个账号</span>
         <span class="${normal === accounts.length ? 'ok' : 'warn'}">${
           normal === accounts.length ? '全部正常' : normal + ' 个正常 · ' + (accounts.length - normal) + ' 个异常'
         }</span>
       </div>
       <div class="overview-row">
-        <span>📊 周额度最多</span>
+        <span class="label">${ICONS.chart}周额度最多</span>
         <span class="muted">${best ? esc(best.name) + ' · 剩余 ' + (100 - best.planUsed) + '%' : '周额度读取中…'}</span>
       </div>
       <p class="muted" style="margin-top:8px">拖拽账号可以排序，排在最顶上的是默认账号。Ctrl+1~9 快速切换账号。</p>
@@ -189,7 +215,7 @@ function renderHome() {
     stats.innerHTML = '';
     box.innerHTML = `
       <div class="card empty">
-        <div class="logo">M</div>
+        <img class="logo-img" src="assets/logo.png" alt="Muse" />
         <h2>尚未登录</h2>
         <p class="muted">添加账号后会显示在这里，点击任意账号直接进入。</p>
         <div class="row-gap" style="justify-content:center">
@@ -229,9 +255,9 @@ function renderAccounts() {
     overview.innerHTML = '';
     list.innerHTML = `
       <div class="card empty">
-        <div class="logo">M</div>
+        <img class="logo-img" src="assets/logo.png" alt="Muse" />
         <h2>还没有账号</h2>
-        <p class="muted">点击右上角的“＋ 添加账号”。添加后可以查看本周免费额度和额外额度。</p>
+        <p class="muted">点击右上角的「添加账号」。添加后可以查看本周免费额度和额外额度。</p>
       </div>`;
     return;
   }
@@ -264,7 +290,7 @@ function renderToolbar() {
   const isWaitlist = currentView === 'waitlist';
   const acc = isWaitlist ? null : accountById(activeAccountId);
   $('#toolbar-avatar').outerHTML = isWaitlist
-    ? '<span id="toolbar-avatar" class="avatar small" style="background:linear-gradient(135deg,#ff9f0a,#ff6482)">🕐</span>'
+    ? '<span id="toolbar-avatar" class="avatar small neutral">' + ICONS.clock + '</span>'
     : avatarHTML(acc || { name: 'M', id: '' }, true).replace('class="avatar small"', 'id="toolbar-avatar" class="avatar small"');
   $('#toolbar-name').textContent = isWaitlist ? '解除等候' : (acc ? acc.name : 'Muse');
   $('#toolbar-sub').textContent = isWaitlist
@@ -624,13 +650,13 @@ async function moveToTop(id) {
 function showAccountMenu(id, x, y) {
   const menu = $('#context-menu');
   menu.innerHTML = `
-    <button data-cmd="open">↗ 打开账号</button>
-    <button data-cmd="top">⭐ 移到最上面（设为默认）</button>
-    <button data-cmd="quota">↻ 刷新额度</button>
-    <button data-cmd="relogin">👤 重新登录</button>
-    <button data-cmd="rename">✏️ 修改备注</button>
-    <button data-cmd="copy">📋 复制账号标识</button>
-    <button data-cmd="delete" class="danger">🗑 删除账号</button>`;
+    <button data-cmd="open">${ICONS.external}打开账号</button>
+    <button data-cmd="top">${ICONS.star}移到最上面（设为默认）</button>
+    <button data-cmd="quota">${ICONS.refresh}刷新额度</button>
+    <button data-cmd="relogin">${ICONS.user}重新登录</button>
+    <button data-cmd="rename">${ICONS.pencil}修改备注</button>
+    <button data-cmd="copy">${ICONS.copy}复制账号标识</button>
+    <button data-cmd="delete" class="danger">${ICONS.trash}删除账号</button>`;
   menu.classList.remove('hidden');
   const rect = menu.getBoundingClientRect();
   menu.style.left = Math.max(8, Math.min(x, window.innerWidth - rect.width - 12)) + 'px';
@@ -718,8 +744,10 @@ async function checkUpdate() {
   try {
     const res = await fetch(RELEASES_API, { headers: { Accept: 'application/vnd.github+json' } });
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    const json = await res.json();
-    const tag = String(json.tag_name || '').replace(/^v/, '');
+    const list = await res.json();
+    const json = (Array.isArray(list) ? list : []).find((r) =>
+      String(r.tag_name || '').startsWith('windows-v')) || {};
+    const tag = String(json.tag_name || '').replace(/^windows-v/, '');
     if (!tag) {
       text.textContent = '还没发布过新版本';
       dl.classList.add('hidden');

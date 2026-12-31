@@ -11,7 +11,7 @@
     <!-- 左侧边栏：账号列表 + 功能入口（Muse Switcher 式桌面排版） -->
     <aside id="sidebar">
       <div class="brand">
-        <div class="logo">M</div>
+        <img class="logo-img" src="assets/logo.png" alt="Muse" />
         <div class="brand-text">
           <div class="brand-name">Muse</div>
           <div class="brand-sub">多账号切换</div>
@@ -20,14 +20,32 @@
 
       <div class="sidebar-label">账号 <span class="muted">Ctrl+1~9 快速切换</span></div>
       <div id="sidebar-accounts"></div>
-      <button id="btn-add" class="btn-add-account">＋ 添加账号</button>
+      <button id="btn-add" class="btn-add-account">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        添加账号
+      </button>
 
       <nav id="sidebar-nav">
-        <button class="nav-item" data-view="home">🏠 首页</button>
-        <button class="nav-item" data-view="accounts">👥 账号管理</button>
-        <button class="nav-item" id="nav-proxy">🌐 代理设置</button>
-        <button class="nav-item" data-view="waitlist">🕐 解除等候</button>
-        <button class="nav-item" data-view="about">ℹ️ 关于</button>
+        <button class="nav-item" data-view="home">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+          首页
+        </button>
+        <button class="nav-item" data-view="accounts">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 6.6"/><path d="M17.5 15.3c2 .6 3.5 2.2 4 4.7"/></svg>
+          账号管理
+        </button>
+        <button class="nav-item" id="nav-proxy">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.7 2.6 4 5.7 4 9s-1.3 6.4-4 9c-2.7-2.6-4-5.7-4-9s1.3-6.4 4-9"/></svg>
+          代理设置
+        </button>
+        <button class="nav-item" data-view="waitlist">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
+          解除等候
+        </button>
+        <button class="nav-item" data-view="about">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor" stroke="none"/></svg>
+          关于
+        </button>
       </nav>
       <div class="sidebar-foot" id="sidebar-version"></div>
     </aside>
@@ -37,9 +55,15 @@
       <!-- 顶部工具栏（账号网页 / 解除等候时显示） -->
       <header id="toolbar" class="hidden">
         <div class="toolbar-nav">
-          <button id="tb-back" class="tb-btn" title="后退">←</button>
-          <button id="tb-forward" class="tb-btn" title="前进">→</button>
-          <button id="tb-refresh" class="tb-btn" title="刷新">↻</button>
+          <button id="tb-back" class="tb-btn" title="后退">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+          </button>
+          <button id="tb-forward" class="tb-btn" title="前进">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+          </button>
+          <button id="tb-refresh" class="tb-btn" title="刷新">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>
+          </button>
         </div>
         <div class="toolbar-title">
           <span id="toolbar-avatar" class="avatar small"></span>
@@ -49,8 +73,13 @@
           </div>
         </div>
         <div class="toolbar-actions">
-          <button id="tb-quota" class="btn ghost">↻ 刷新额度</button>
-          <button id="tb-menu" class="tb-btn" title="账号操作">⋯</button>
+          <button id="tb-quota" class="btn ghost">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>
+            刷新额度
+          </button>
+          <button id="tb-menu" class="tb-btn" title="账号操作">
+            <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>
+          </button>
         </div>
       </header>
 
@@ -58,16 +87,16 @@
       <div id="view-web" class="main-view hidden">
         <div id="webview-stack"></div>
         <div id="web-empty" class="empty hidden">
-          <div class="logo big">M</div>
+          <img class="logo-img big" src="assets/logo.png" alt="Muse" />
           <h2>还没有账号</h2>
-          <p class="muted">点左侧「＋ 添加账号」登录你的第一个 Muse 账号。</p>
+          <p class="muted">点左侧「添加账号」登录你的第一个 Muse 账号。</p>
         </div>
       </div>
 
       <!-- 首页仪表盘 -->
       <section id="view-home" class="main-view page">
         <div class="home-hero">
-          <div class="logo big">M</div>
+          <img class="logo-img big" src="assets/logo.png" alt="Muse" />
           <div>
             <h1>Muse</h1>
             <p class="muted">全屏网页版 Muse，左侧点账号即可切换</p>
@@ -83,9 +112,18 @@
         <div class="page-head">
           <h1>账号管理</h1>
           <div class="head-actions">
-            <button id="btn-waitlist" class="btn ghost">🕐 解除等候</button>
-            <button id="btn-proxy" class="btn ghost">🌐 代理</button>
-            <button id="btn-add-2" class="btn primary">＋ 添加账号</button>
+            <button id="btn-waitlist" class="btn ghost">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
+              解除等候
+            </button>
+            <button id="btn-proxy" class="btn ghost">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.7 2.6 4 5.7 4 9s-1.3 6.4-4 9c-2.7-2.6-4-5.7-4-9s1.3-6.4 4-9"/></svg>
+              代理
+            </button>
+            <button id="btn-add-2" class="btn primary">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+              添加账号
+            </button>
           </div>
         </div>
         <div id="account-overview"></div>
@@ -96,7 +134,7 @@
       <section id="view-about" class="main-view page hidden">
         <div class="page-head"><h1>关于</h1></div>
         <div class="card about-card">
-          <div class="logo">M</div>
+          <img class="logo-img" src="assets/logo.png" alt="Muse" />
           <div>
             <div class="card-title">Muse</div>
             <div class="muted" id="about-version">版本 …</div>
