@@ -1,0 +1,37 @@
+name: Build Windows
+on:
+  push:
+    branches: [main]
+    paths: ["windows/**"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Build Windows installer and portable
+        run: npm run dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Muse-windows
+          path: windows/dist/*.exe
+      - name: Publish release
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create windows-v1.0.0 dist/*.exe \
+            --title "Muse Windows v1.0.0" \
+            --notes "Windows 电脑版首版：左侧导航桌面排版，首页全部账号点击进入，账号拖拽排序顶上默认，多账号独立登录容器，额度显示，代理设置。提供安装版和免安装版 exe。未签名，SmartScreen 拦截时点更多信息-仍要运行。" || \
+          gh release upload windows-v1.0.0 dist/*.exe --clobber
