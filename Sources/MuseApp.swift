@@ -9,8 +9,8 @@ struct MuseApp: App {
 
 enum AppInfo {
     static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
-    static let repoURL = URL(string: "https://github.com/huangwo/muse-ios-app")!
-    static let latestReleaseAPI = URL(string: "https://api.github.com/repos/huangwo/muse-ios-app/releases/latest")!
+    static let repoURL = URL(string: "https://github.com/huangwo/muse-app")!
+    static let latestReleaseAPI = URL(string: "https://api.github.com/repos/huangwo/muse-app/releases")!
     static let museURL = URL(string: "https://muse.ai")!
     static let waitlistURL = URL(string: "https://zonghengmuse.xyz")!
     static let douyinURL = URL(string: "https://v.douyin.com/tXwtZT6Wh4o/")!
