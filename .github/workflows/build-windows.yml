@@ -31,7 +31,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create windows-v1.0.0 dist/*.exe \
-            --title "Muse Windows v1.0.0" \
+          gh release create windows-v1.0.1 dist/*.exe \
+            --title "Muse Windows v1.0.1" \
             --notes "Windows 电脑版首版：左侧导航桌面排版，首页全部账号点击进入，账号拖拽排序顶上默认，多账号独立登录容器，额度显示，代理设置。提供安装版和免安装版 exe。未签名，SmartScreen 拦截时点更多信息-仍要运行。" || \
-          gh release upload windows-v1.0.0 dist/*.exe --clobber
+          gh release upload windows-v1.0.1 dist/*.exe --clobber
