@@ -25,7 +25,7 @@ import javax.crypto.*;
 import javax.crypto.spec.*;
 
 public class MainActivity extends Activity {
-    static final String VERSION = "1.1.0";
+    static final String VERSION = "1.1.1";
     static final String MUSE_URL = "https://muse.ai";
     static final String WAITLIST_URL = "https://zonghengmuse.xyz";
     static final String REPO_URL = "https://github.com/huangwo/muse-app";
@@ -55,22 +55,23 @@ public class MainActivity extends Activity {
     }
     void toast(String s){ Toast.makeText(this,s,Toast.LENGTH_SHORT).show(); }
 
-    // 圆形裁剪 Logo（悬浮按钮 / 头像）
+    // 圆形 Logo：预制透明圆形高清图（logo_circle，超采样抗锯齿），无白边/无描边/无阴影层，避免毛边
     static class CircleLogo extends View {
-        final Bitmap bmp; final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Bitmap bmp;
+        final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG|Paint.DITHER_FLAG);
         CircleLogo(Context c,int res){ super(c);
-            bmp=BitmapFactory.decodeResource(c.getResources(),res); setLayerType(LAYER_TYPE_SOFTWARE,null); }
-        @Override protected void onDraw(Canvas cv){
-            float r=Math.min(getWidth(),getHeight())/2f;
-            p.setShadowLayer(dp(6),0,dp(2),0x88000000);
-            p.setColor(Color.WHITE); cv.drawCircle(r,r,r,p);
-            p.clearShadowLayer();
-            cv.save(); Path path=new Path(); path.addCircle(r,r,r-dp(1),Path.Direction.CW); cv.clipPath(path);
-            cv.drawBitmap(bmp,null,new RectF(0,0,getWidth(),getHeight()),p); cv.restore();
-            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(1)); p.setColor(0xB3FFFFFF);
-            cv.drawCircle(r,r,r-dp(1),p); p.setStyle(Paint.Style.FILL);
+            BitmapFactory.Options o=new BitmapFactory.Options(); o.inScaled=false;
+            bmp=BitmapFactory.decodeResource(c.getResources(),res,o);
+            setBackground(null);
+            setOutlineProvider(new ViewOutlineProvider(){
+                public void getOutline(View v,Outline out){ out.setOval(0,0,v.getWidth(),v.getHeight()); }
+            });
+            setElevation(2*getResources().getDisplayMetrics().density);
         }
-        int dp(int v){ return (int)(v*getResources().getDisplayMetrics().density); }
+        @Override protected void onDraw(Canvas cv){
+            // 内缩 0.5px 让圆形边缘完整落在视图内，不被边界切出锯齿
+            cv.drawBitmap(bmp,null,new RectF(0.5f,0.5f,getWidth()-0.5f,getHeight()-0.5f),p);
+        }
     }
     ImageView logoView(int size,int radius){
         ImageView iv=new ImageView(this); iv.setImageResource(R.drawable.logo);
@@ -117,6 +118,7 @@ public class MainActivity extends Activity {
         root.addView(tabBar,tp);
         setContentView(root);
         show(0);
+        checkUpdate(false);
         if(!sp().getBoolean("seen",false)){
             new AlertDialog.Builder(this).setTitle("欢迎使用 Muse")
                 .setMessage("软件说明：这是全屏网页版 Muse 壳 App，首页 / 账号 / 关于三页。账号页登录 Muse 官网账号即可使用，左上角可打开解除等候网站，右上角可设置代理。\n\n制作者：慌我（抖音 @慌我）\n本 App 为第三方作品，不是 Meta 官方应用。")
@@ -364,7 +366,7 @@ public class MainActivity extends Activity {
 
         page.addView(sectionTitle("升级"));
         LinearLayout up=group();
-        up.addView(groupRow("↻","检查更新",()->openExternal(REPO_URL+"/releases")));
+        up.addView(groupRow("↻","检查更新",()->checkUpdate(true)));
         addSep(up);
         up.addView(groupRow("⬇","去下载新版本",()->openExternal(REPO_URL+"/releases/latest")));
         page.addView(up);
@@ -386,6 +388,43 @@ public class MainActivity extends Activity {
         page.addView(tv("本 App 是第三方网页壳，不是 Meta 官方应用。账号登录在 Muse 官网页面内完成。解除等候网站为第三方站点，填写邮箱和验证码前请自行判断风险。",12,GRAY,false),lp(-1,-2,20));
     }
 
+    // 检查更新（同 iOS：有新版弹窗，前往下载 / 稍后安装后该版本不再弹）
+    void checkUpdate(boolean manual){
+        new Thread(()->{
+            try{
+                java.net.HttpURLConnection c=(java.net.HttpURLConnection)
+                    new java.net.URL("https://api.github.com/repos/huangwo/muse-app/releases?per_page=20").openConnection();
+                c.setConnectTimeout(6000); c.setReadTimeout(6000);
+                c.setRequestProperty("Accept","application/vnd.github+json");
+                StringBuilder sb=new StringBuilder();
+                try(BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream(),StandardCharsets.UTF_8))){
+                    String line; while((line=r.readLine())!=null) sb.append(line);
+                }
+                JSONArray rels=new JSONArray(sb.toString());
+                for(int i=0;i<rels.length();i++){
+                    JSONObject rel=rels.getJSONObject(i);
+                    String tag=rel.optString("tag_name");
+                    if(!tag.startsWith("android-v")) continue;
+                    String ver=tag.substring("android-v".length());
+                    String notes=rel.optString("body","").trim();
+                    String url=rel.optString("html_url",REPO_URL+"/releases");
+                    runOnUiThread(()->{
+                        if(ver.compareTo(VERSION)>0){
+                            if(!manual && ver.equals(sp().getString("skipVersion",""))) return;
+                            new AlertDialog.Builder(this).setTitle("有新版本 v"+ver)
+                                .setMessage(notes.isEmpty()?"新版本已发布。":notes)
+                                .setPositiveButton("前往下载",(d,w)->openExternal(url))
+                                .setNegativeButton("稍后安装",(d,w)->
+                                    sp().edit().putString("skipVersion",ver).apply())
+                                .show();
+                        }else if(manual) toast("已经是最新版本 v"+VERSION);
+                    });
+                    return;
+                }
+                if(manual) runOnUiThread(()->toast("已经是最新版本 v"+VERSION));
+            }catch(Exception e){ if(manual) runOnUiThread(()->toast("检查更新失败，看一下网络")); }
+        }).start();
+    }
     void openExternal(String url){
         try{ startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url))); }
         catch(Exception e){ toast("打不开链接"); }
@@ -557,7 +596,7 @@ public class MainActivity extends Activity {
         webWrap=new FrameLayout(this); webWrap.setBackgroundColor(BG);
         webWrap.addView(web,new FrameLayout.LayoutParams(-1,-1));
         // 圆形官方 M 悬浮按钮（同 iOS）
-        CircleLogo fab=new CircleLogo(this,R.drawable.logo);
+        CircleLogo fab=new CircleLogo(this,R.drawable.logo_circle);
         FrameLayout.LayoutParams fp=new FrameLayout.LayoutParams(dp(44),dp(44));
         fp.gravity=Gravity.BOTTOM|Gravity.END; fp.rightMargin=dp(14); fp.bottomMargin=dp(26);
         fab.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Muse")
