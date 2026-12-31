@@ -53,12 +53,17 @@ struct ContentView: View {
 struct HomeView: View {
     @Binding var tab: Int
     @AppStorage("accountsJSON") private var accountsJSON = "[]"
-    @State private var openCurrent: MuseAccount?
-    @AppStorage("defaultAccountId") private var defaultAccountId = ""
+    @State private var openAccount: MuseAccount?
     var accounts: [MuseAccount] {
-        (try? JSONDecoder().decode([MuseAccount].self, from: Data(accountsJSON.utf8))) ?? []
+        orderedAccounts((try? JSONDecoder().decode([MuseAccount].self, from: Data(accountsJSON.utf8))) ?? [])
     }
-    var current: MuseAccount? { accounts.first { $0.id.uuidString == defaultAccountId } ?? accounts.max(by: { ($0.lastUsed ?? $0.created) < ($1.lastUsed ?? $1.created) }) }
+    func touch(_ acc: MuseAccount) {
+        var list = accounts
+        if let i = list.firstIndex(where: { $0.id == acc.id }) {
+            list[i].lastUsed = Date()
+            if let d = try? JSONEncoder().encode(list) { accountsJSON = String(decoding: d, as: UTF8.self) }
+        }
+    }
     var body: some View {
         NavigationView {
             ScrollView {
@@ -70,30 +75,59 @@ struct HomeView: View {
                     Text("Muse").font(.largeTitle.bold())
                     Text("全屏网页版 Muse，登录一次就能用")
                         .foregroundStyle(.secondary)
-                    // 当前账号状态卡片
-                    HStack(spacing: 12) {
-                        Image("Logo").resizable().frame(width: 44, height: 44)
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("默认账号").font(.footnote).foregroundColor(.secondary)
-                            Text(current?.name ?? "尚未登录").font(.headline)
-                            if let c = current {
-                                Text("\(c.status) · \(relative(c.lastUsed))").font(.footnote).foregroundColor(.secondary)
+                    if accounts.isEmpty {
+                        HStack(spacing: 12) {
+                            Image("Logo").resizable().frame(width: 44, height: 44)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("尚未登录").font(.headline)
+                                Text("添加账号后会显示在这里").font(.footnote).foregroundColor(.secondary)
                             }
+                            Spacer()
+                            Button("前往登录") { tab = 1 }
+                                .font(.footnote)
                         }
-                        Spacer()
-                        Button(current == nil ? "前往登录" : "切换账号") { tab = 1 }
-                            .font(.footnote)
+                        .padding().glassCard()
+                        .onTapGesture { tab = 1 }
+                    } else {
+                        HStack {
+                            Text("全部账号").font(.headline)
+                            Spacer()
+                            Text("共 \(accounts.count) 个").font(.footnote).foregroundColor(.secondary)
+                        }
+                        ForEach(accounts) { acc in
+                            HStack(spacing: 12) {
+                                Image("Logo").resizable().frame(width: 44, height: 44)
+                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(acc.name).font(.headline)
+                                    Text("\(acc.status) · \(relative(acc.lastUsed))").font(.footnote).foregroundColor(.secondary)
+                                }
+                                Spacer()
+                                if acc.id == accounts.first?.id {
+                                    Text("默认").font(.caption2).foregroundColor(.blue)
+                                        .padding(.horizontal, 8).padding(.vertical, 3)
+                                        .background(Color.blue.opacity(0.18)).clipShape(Capsule())
+                                }
+                                Image(systemName: "chevron.right").foregroundColor(.secondary)
+                            }
+                            .padding().glassCard()
+                            .contentShape(Rectangle())
+                            .onTapGesture { touch(acc); openAccount = acc }
+                        }
                     }
-                    .padding().glassCard()
-                    .onTapGesture { if let c = current { openCurrent = c } else { tab = 1 } }
                     Text("版本 \(AppInfo.version)")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 .padding()
             }
             .navigationTitle("首页")
-            .fullScreenCover(item: $openCurrent) { acc in
+            .background(
+                LinearGradient(colors: [.black, Color.blue.opacity(0.45), Color.purple.opacity(0.35)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .ignoresSafeArea()
+            )
+            .fullScreenCover(item: $openAccount) { acc in
                 FullscreenAccountView(account: acc, proxy: ProxyStore())
             }
         }
@@ -110,6 +144,18 @@ struct MuseAccount: Identifiable, Codable {
     var planUsed: Int? = nil
     var extraValue: String? = nil
     var quotaAt: Date? = nil
+}
+
+/// 账号显示顺序：默认账号排最顶上，其余按保存顺序；拖拽排序后保存的顺序即新顺序，顶上自动成为默认
+func orderedAccounts(_ list: [MuseAccount]) -> [MuseAccount] {
+    let defaultId = UserDefaults.standard.string(forKey: "defaultAccountId") ?? ""
+    let preferred = list.first { $0.id.uuidString == defaultId }
+        ?? list.max(by: { ($0.lastUsed ?? $0.created) < ($1.lastUsed ?? $1.created) })
+    guard let p = preferred, let i = list.firstIndex(where: { $0.id == p.id }), i != 0 else { return list }
+    var result = list
+    result.remove(at: i)
+    result.insert(p, at: 0)
+    return result
 }
 
 struct AccountView: View {
@@ -130,6 +176,7 @@ struct AccountView: View {
     var accounts: [MuseAccount] {
         (try? JSONDecoder().decode([MuseAccount].self, from: Data(accountsJSON.utf8))) ?? []
     }
+    var ordered: [MuseAccount] { orderedAccounts(accounts) }
     func save(_ list: [MuseAccount]) {
         if let d = try? JSONEncoder().encode(list) { accountsJSON = String(decoding: d, as: UTF8.self) }
     }
@@ -152,6 +199,8 @@ struct AccountView: View {
                             Text(normal == accounts.count ? "全部正常" : "\(normal) 个正常 · \(accounts.count - normal) 个异常")
                                 .foregroundColor(normal == accounts.count ? .green : .orange)
                         }
+                        Text("长按账号可以上下拖拽排序，排在最顶上的是默认账号。")
+                            .font(.footnote).foregroundColor(.secondary)
                         if let best = accounts.filter({ $0.planUsed != nil }).min(by: { ($0.planUsed ?? 100) < ($1.planUsed ?? 100) }) {
                             HStack {
                                 Label("周额度最多", systemImage: "chart.bar.fill")
@@ -175,7 +224,7 @@ struct AccountView: View {
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 24)
                 }
-                ForEach(accounts) { acc in
+                ForEach(ordered) { acc in
                     VStack(alignment: .leading, spacing: 10) {
                             HStack(spacing: 12) {
                                 Image("Logo").resizable().frame(width: 48, height: 48)
@@ -186,7 +235,7 @@ struct AccountView: View {
                                         .font(.footnote).foregroundColor(.secondary)
                                 }
                                 Spacer()
-                                if acc.id == accounts.max(by: { ($0.lastUsed ?? $0.created) < ($1.lastUsed ?? $1.created) })?.id {
+                                if acc.id == ordered.first?.id {
                                     Text("默认").font(.caption2).foregroundColor(.blue)
                                         .padding(.horizontal, 8).padding(.vertical, 3)
                                         .background(Color.blue.opacity(0.18)).clipShape(Capsule())
@@ -195,7 +244,25 @@ struct AccountView: View {
                                     Image(systemName: "trash").foregroundColor(.red)
                                 }
                                 .buttonStyle(.borderless)
-                                Image(systemName: "chevron.right").foregroundColor(.secondary)
+                                Menu {
+                                    Button {
+                                        var list = ordered
+                                        if let i = list.firstIndex(where: { $0.id == acc.id }) {
+                                            let a = list.remove(at: i)
+                                            list.insert(a, at: 0)
+                                            save(list)
+                                            UserDefaults.standard.set(acc.id.uuidString, forKey: "defaultAccountId")
+                                        }
+                                    } label: { Label("移到最上面（设为默认）", systemImage: "star.fill") }
+                                    Button { quotaState = "加载中"; preloadToken += 1; DispatchQueue.main.asyncAfter(deadline: .now() + 8) { quotaState = "额度暂不可用" } } label: { Label("刷新额度", systemImage: "arrow.clockwise") }
+                                    Button { openAccount = acc } label: { Label("重新登录", systemImage: "person.crop.circle.badge.checkmark") }
+                                    Button { renameText = acc.name; renameTarget = acc } label: { Label("修改备注", systemImage: "pencil") }
+                                    Button { UIPasteboard.general.string = acc.id.uuidString } label: { Label("复制账号标识", systemImage: "doc.on.doc") }
+                                    Button(role: .destructive) { deleteTarget = acc } label: { Label("删除账号", systemImage: "trash") }
+                                } label: {
+                                    Image(systemName: "ellipsis.circle").foregroundColor(.secondary)
+                                }
+                                .buttonStyle(.borderless)
                             }
                             HStack {
                                 VStack(alignment: .leading) {
@@ -215,17 +282,17 @@ struct AccountView: View {
                     .glassCard()
                     .contentShape(Rectangle())
                     .onTapGesture { touch(acc); openAccount = acc }
-                    .contextMenu {
-                        Button { UserDefaults.standard.set(acc.id.uuidString, forKey: "defaultAccountId") } label: { Label("设置为默认账号", systemImage: "star.fill") }
-                        Button { quotaState = "加载中"; preloadToken += 1; DispatchQueue.main.asyncAfter(deadline: .now() + 8) { quotaState = "额度暂不可用" } } label: { Label("刷新额度", systemImage: "arrow.clockwise") }
-                        Button { openAccount = acc } label: { Label("重新登录", systemImage: "person.crop.circle.badge.checkmark") }
-                        Button { renameText = acc.name; renameTarget = acc } label: { Label("修改备注", systemImage: "pencil") }
-                        Button { UIPasteboard.general.string = acc.id.uuidString } label: { Label("复制账号标识", systemImage: "doc.on.doc") }
-                        Button(role: .destructive) { deleteTarget = acc } label: { Label("删除账号", systemImage: "trash") }
+                    }
+                .onMove { source, destination in
+                    var list = ordered
+                    list.move(fromOffsets: source, toOffset: destination)
+                    save(list)
+                    if let first = list.first {
+                        UserDefaults.standard.set(first.id.uuidString, forKey: "defaultAccountId")
                     }
                 }
                 .onDelete { idx in
-                    if let i = idx.first { deleteTarget = accounts[i] }
+                    if let i = idx.first { deleteTarget = ordered[i] }
                 }
             }
             .background(
@@ -261,7 +328,9 @@ struct AccountView: View {
                 Button("取消", role: .cancel) {}
                 Button("创建并登录") {
                     let acc = MuseAccount(name: newName.isEmpty ? "账号" : newName)
+                    let isFirst = accounts.isEmpty
                     save(accounts + [acc])
+                    if isFirst { UserDefaults.standard.set(acc.id.uuidString, forKey: "defaultAccountId") }
                     openAccount = acc
                 }
             } message: {
@@ -278,7 +347,11 @@ struct AccountView: View {
                 Button("确认删除", role: .destructive) {
                     if let t = deleteTarget {
                         if #available(iOS 17.0, *) { WKWebsiteDataStore.remove(forIdentifier: t.id) { _ in } }
-                        save(accounts.filter { $0.id != t.id })
+                        let remaining = ordered.filter { $0.id != t.id }
+                        save(remaining)
+                        if let first = remaining.first {
+                            UserDefaults.standard.set(first.id.uuidString, forKey: "defaultAccountId")
+                        }
                     }
                     deleteTarget = nil
                 }
@@ -335,10 +408,10 @@ struct FullscreenAccountView: View {
                 Button { reloadToken += 1 } label: { Label("刷新", systemImage: "arrow.clockwise") }
                 Button(role: .destructive) { dismiss() } label: { Label("返回账号列表", systemImage: "person.2.fill") }
             } label: {
-                Image("Logo").resizable().frame(width: 40, height: 40)
+                Image("Logo").resizable().frame(width: 36, height: 36)
                     .clipShape(Circle())
-                    .overlay(Circle().stroke(Color.white.opacity(0.7), lineWidth: 1.5))
-                    .shadow(radius: 6, y: 2)
+                    .padding(6)
+                    .glassCircle()
             }
             .padding(.trailing, 14).padding(.bottom, 26)
         }
@@ -528,55 +601,13 @@ struct AboutView: View {
 }
 
 
-/// 底部切换栏：iOS 26+ 液态玻璃可左右滑动，低系统普通毛玻璃
-struct GlassTabBar: View {
-    @Binding var tab: Int
-    @State private var dragX: CGFloat = 0
-    let items = [("首页", "house.fill"), ("账号", "person.crop.circle.fill"), ("关于", "info.circle.fill")]
-
-    var body: some View {
-        let total = UIScreen.main.bounds.width - 56
-        let w = total / 3
-        ZStack(alignment: .leading) {
-            Capsule()
-                .fill(Color.blue.opacity(0.22))
-                .frame(width: w - 8, height: 46)
-                .offset(x: CGFloat(tab) * w + 4 + dragX)
-                .animation(.spring(response: 0.35, dampingFraction: 0.8), value: tab)
-            HStack(spacing: 0) {
-                ForEach(0..<3, id: \.self) { i in
-                    Button { tab = i } label: {
-                        VStack(spacing: 2) {
-                            Image(systemName: items[i].1)
-                            Text(items[i].0).font(.caption2)
-                        }
-                        .frame(width: w, height: 54)
-                        .foregroundColor(tab == i ? .blue : .secondary)
-                    }
-                }
-            }
-        }
-        .frame(width: total, height: 54)
-        .clipped()
-        .modifier(GlassBackground())
-        .gesture(
-            DragGesture(minimumDistance: 8)
-                .onChanged { v in dragX = max(-w, min(w, v.translation.width)) }
-                .onEnded { v in
-                    let step = Int((v.translation.width / w).rounded())
-                    tab = max(0, min(2, tab + step))
-                    dragX = 0
-                }
-        )
-    }
-}
 
 struct GlassCard: ViewModifier {
     var radius: CGFloat = 20
     func body(content: Content) -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
-            content.glassEffect(.regular, in: RoundedRectangle(cornerRadius: radius))
+            content.glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: radius))
         } else {
             content.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: radius))
         }
@@ -588,27 +619,22 @@ struct GlassCard: ViewModifier {
 extension View {
     func glassCard(radius: CGFloat = 20) -> some View { modifier(GlassCard(radius: radius)) }
 }
-
-struct GlassBackground: ViewModifier {
+struct GlassCircle: ViewModifier {
     func body(content: Content) -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
-            content.glassEffect(.regular.interactive(), in: Capsule())
+            content.glassEffect(.regular.interactive(), in: Circle())
         } else {
-            content.background(.ultraThinMaterial, in: Capsule())
-                .overlay(Capsule().stroke(Color.secondary.opacity(0.25)))
-                .shadow(radius: 8, y: 2)
+            content.background(.ultraThinMaterial, in: Circle())
         }
         #else
-        if true {
-            content.background(.ultraThinMaterial, in: Capsule())
-                .overlay(Capsule().stroke(Color.secondary.opacity(0.25)))
-                .shadow(radius: 8, y: 2)
-        }
+        content.background(.ultraThinMaterial, in: Circle())
         #endif
     }
 }
-
+extension View {
+    func glassCircle() -> some View { modifier(GlassCircle()) }
+}
 
 extension ContentView {
     func checkUpdateOnLaunch() async {
