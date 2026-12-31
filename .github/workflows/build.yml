@@ -23,18 +23,18 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/Muse.app Payload/
-          zip -r Muse-1.2.3-unsigned.ipa Payload
-          ls -lh Muse-1.2.3-unsigned.ipa
+          zip -r Muse-1.2.4-unsigned.ipa Payload
+          ls -lh Muse-1.2.4-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: Muse-unsigned-ipa
-          path: Muse-1.2.3-unsigned.ipa
+          path: Muse-1.2.4-unsigned.ipa
       - name: Publish release
         if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v1.2.3 Muse-1.2.3-unsigned.ipa \
-            --title "Muse v1.2.3" \
-            --notes "修复：打开账号不再显示加载小窗口；账号页长按拖拽排序，顶上的是默认账号；首页显示全部账号，点击直接进入；卡片和悬浮按钮换 iOS 26 真液态玻璃。未签名 IPA 自签安装，最低 iOS 15，液态玻璃需 iOS 26。" || \
-          gh release upload v1.2.3 Muse-1.2.3-unsigned.ipa --clobber
+          gh release create v1.2.4 Muse-1.2.4-unsigned.ipa \
+            --title "Muse v1.2.4" \
+            --notes "修复点击上传图片/拍照闪退（补相机、相册、麦克风权限声明）；检查更新只看 iOS 版本。含加载小窗口删除、账号拖拽排序、首页全部账号、真液态玻璃。未签名 IPA 自签安装，最低 iOS 15，液态玻璃需 iOS 26。" || \
+          gh release upload v1.2.4 Muse-1.2.4-unsigned.ipa --clobber
