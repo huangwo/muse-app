@@ -14,6 +14,7 @@ Muse 全屏网页版 Windows 壳 App，和 iOS 版同一个项目（muse-app）�
 - 代理设置：启用开关、HTTP / SOCKS5、地址、端口、认证账号密码，应用到所有账号
 - 解除等候：打开 https://zonghengmuse.xyz
 - 检查更新：只对比 GitHub Releases 中 `windows-v*` 的 Windows 版本
+- 备份导出 / 导入：关于页可导出、导入 Muse 专属格式 `.musebackup`（包含账号和登录 Cookie），与 iOS 版格式完全互通，可在 iPhone 和 Windows 之间迁移账号；导入时已有账号跳过、新账号按备份顺序追加。备份含登录状态，请勿发给别人
 
 账号数据保存在 `%APPDATA%\Muse\accounts.json`，代理等设置保存在同目录 `settings.json`。
 

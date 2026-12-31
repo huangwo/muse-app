@@ -11,4 +11,6 @@ contextBridge.exposeInMainWorld('museAPI', {
   clearAccountData: (id) => ipcRenderer.invoke('account:clear-data', id),
   openExternal: (url) => ipcRenderer.invoke('shell:open-external', url),
   getVersion: () => ipcRenderer.invoke('app:version'),
+  exportBackup: () => ipcRenderer.invoke('backup:export'),
+  importBackup: () => ipcRenderer.invoke('backup:import'),
 });
