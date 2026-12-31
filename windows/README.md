@@ -13,7 +13,7 @@ Muse 全屏网页版 Windows 壳 App，和 iOS 版同一个项目（muse-app）�
 - 账号操作：添加 / 修改备注 / 移到最上面（设为默认）/ 刷新额度 / 重新登录 / 复制账号标识 / 删除（删除会清除该账号的本地会话和缓存）
 - 代理设置：启用开关、HTTP / SOCKS5、地址、端口、认证账号密码，应用到所有账号
 - 解除等候：打开 https://zonghengmuse.xyz
-- 检查更新：对比 GitHub Releases 最新版本
+- 检查更新：只对比 GitHub Releases 中 `windows-v*` 的 Windows 版本
 
 账号数据保存在 `%APPDATA%\Muse\accounts.json`，代理等设置保存在同目录 `settings.json`。
 
@@ -38,10 +38,10 @@ npm run dist
 - `Muse-Setup-<版本>-x64.exe`：NSIS 安装包（可选择安装目录，创建桌面和开始菜单快捷方式）
 - `Muse-Portable-<版本>-x64.exe`：免安装便携版
 
-打包配置在 `package.json` 的 `build` 字段：appId `com.huangwo.musewindows`，产品名 Muse。当前没有配置代码签名和自定义图标（使用 Electron 默认图标）；如需图标，把 `icon.ico` 放到 `build/` 目录并在 `build.win.icon` 指定路径。
+打包配置在 `package.json` 的 `build` 字段：appId `com.huangwo.musewindows`，产品名 Muse，版本 1.0.1。应用图标使用与 iOS 版相同的真实图标：`build/icon.ico`（多尺寸，安装包、免安装版、窗口和快捷方式共用，NSIS 安装/卸载图标同为该文件），`build/icon.png` 为 1024 源图，界面内 Logo 为 `renderer/assets/logo.png`。当前没有配置代码签名。
 
 ## 说明
 
-- 液态玻璃是 iOS 26 独有的系统效果，Windows 版使用深色半透明材质（亚克力风格），不冒充液态玻璃。
+- 液态玻璃是 iOS 26 独有的系统效果，Windows 版使用中性深色桌面主题（侧边栏 #1c1c1e、主区域 #242426、发丝边框），界面图标为线性 SVG，不使用表情符号图标。
 - SOCKS5 代理带账号密码认证受 Chromium 限制可能不生效，HTTP 代理认证可正常使用。
 - 额度脚本注入后通过轮询 `window.__museQuotaDetail` 读取结果；网页改版时额度可能暂时读不到，不影响账号使用。

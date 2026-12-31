@@ -1,1 +1,62 @@
-{"author":"慌我","build":{"appId":"com.huangwo.musewindows","directories":{"output":"dist"},"files":["main.js","preload.js","renderer/**/*","package.json"],"nsis":{"allowToChangeInstallationDirectory":true,"artifactName":"Muse-Setup-${version}-${arch}.${ext}","createDesktopShortcut":true,"createStartMenuShortcut":true,"oneClick":false,"perMachine":false,"shortcutName":"Muse"},"portable":{"artifactName":"Muse-Portable-${version}-${arch}.${ext}"},"productName":"Muse","win":{"artifactName":"Muse-${version}-${arch}.${ext}","target":[{"arch":["x64"],"target":"nsis"},{"arch":["x64"],"target":"portable"}]}},"description":"Muse 全屏网页版 Windows 壳 App（第三方作品，不是 Meta 官方应用）","devDependencies":{"electron":"^35.0.0","electron-builder":"^25.1.8"},"license":"MIT","main":"main.js","name":"muse-windows-app","scripts":{"dist":"electron-builder --win","pack":"electron-builder --win --dir","start":"electron ."},"version":"1.0.0"}
+{
+  "author": "慌我",
+  "build": {
+    "appId": "com.huangwo.musewindows",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*",
+      "package.json"
+    ],
+    "nsis": {
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Muse-Setup-${version}-${arch}.${ext}",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "oneClick": false,
+      "perMachine": false,
+      "shortcutName": "Muse",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
+    },
+    "portable": {
+      "artifactName": "Muse-Portable-${version}-${arch}.${ext}"
+    },
+    "productName": "Muse",
+    "win": {
+      "artifactName": "Muse-${version}-${arch}.${ext}",
+      "target": [
+        {
+          "arch": [
+            "x64"
+          ],
+          "target": "nsis"
+        },
+        {
+          "arch": [
+            "x64"
+          ],
+          "target": "portable"
+        }
+      ],
+      "icon": "build/icon.ico"
+    }
+  },
+  "description": "Muse 全屏网页版 Windows 壳 App（第三方作品，不是 Meta 官方应用）",
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "license": "MIT",
+  "main": "main.js",
+  "name": "muse-windows-app",
+  "scripts": {
+    "dist": "electron-builder --win",
+    "pack": "electron-builder --win --dir",
+    "start": "electron ."
+  },
+  "version": "1.0.1"
+}

@@ -55,7 +55,8 @@ function createWindow() {
     height: 800,
     minWidth: 900,
     minHeight: 600,
-    backgroundColor: '#000000',
+    backgroundColor: '#242426',
+    icon: path.join(__dirname, 'build', 'icon.ico'),
     autoHideMenuBar: true,
     title: 'Muse',
     webPreferences: {
