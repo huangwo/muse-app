@@ -4,13 +4,19 @@ const MUSE_URL = 'https://muse.ai';
 const WAITLIST_URL = 'https://zonghengmuse.xyz';
 const RELEASES_API = 'https://api.github.com/repos/huangwo/muse-app/releases/latest';
 const RELEASES_PAGE = 'https://github.com/huangwo/muse-app/releases/latest';
+const AVATAR_COLORS = [
+  '#0a84ff', '#bf5af2', '#ff6482', '#ff9f0a', '#30d158',
+  '#64d2ff', '#ffd60a', '#ff453a', '#5e5ce6', '#ac8e68',
+];
 
 let accounts = []; // 数组顺序即显示顺序，第一个是默认账号
 let settings = { proxy: { enabled: false, type: 'http', host: '', port: '', user: '', pass: '' } };
 let appVersion = '1.0.0';
 let quotaState = '额度暂不可用';
-let currentPage = 'home';
-let openAccountId = null; // 全屏打开的账号；null 且 overlay 打开时为解除等候页
+let currentView = 'home'; // web | home | accounts | about | waitlist
+let activeAccountId = null; // 主区域当前显示的账号
+const accountViews = new Map(); // accountId -> main-area webview（常驻保活，切换只改显隐）
+let waitlistView = null;
 const preloadViews = new Map(); // accountId -> hidden webview
 const quotaTimers = new Map(); // accountId -> interval id
 let preloadQueueTimer = null;
@@ -45,6 +51,24 @@ function relative(iso) {
   return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate();
 }
 
+function avatarColor(acc) {
+  let h = 0;
+  const s = String(acc.id || acc.name || '');
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return AVATAR_COLORS[h % AVATAR_COLORS.length];
+}
+
+function avatarHTML(acc, small) {
+  const initial = esc((acc.name || 'M').trim().charAt(0).toUpperCase() || 'M');
+  return `<span class="avatar${small ? ' small' : ''}" style="background:linear-gradient(135deg, ${avatarColor(acc)}, ${avatarColor(acc)}cc)">${initial}</span>`;
+}
+
+function quotaBarClass(pct) {
+  if (pct >= 100) return 'full';
+  if (pct >= 80) return 'high';
+  return '';
+}
+
 let toastTimer = null;
 function toast(text) {
   const el = $('#toast');
@@ -64,8 +88,47 @@ function accountById(id) {
 
 /* ================= 渲染 ================= */
 
+function renderSidebar() {
+  const box = $('#sidebar-accounts');
+  if (!accounts.length) {
+    box.innerHTML = '<div class="sidebar-empty muted">还没有账号<br>点下面添加第一个</div>';
+    return;
+  }
+  box.innerHTML = accounts.map((acc, i) => {
+    const pct = Math.max(0, Math.min(100, acc.planUsed || 0));
+    const quotaText = acc.planValue
+      ? `本周 ${acc.planValue}${acc.extraValue ? ' · 额外 ' + acc.extraValue : ''}`
+      : quotaState;
+    return `
+    <div class="side-account${currentView === 'web' && acc.id === activeAccountId ? ' active' : ''}"
+         data-id="${acc.id}" draggable="true" title="点击切换 · 拖拽排序，顶上的是默认账号">
+      ${avatarHTML(acc)}
+      <div class="side-main">
+        <div class="side-name-row">
+          <span class="side-name">${esc(acc.name)}</span>
+          ${i === 0 ? '<span class="badge">默认</span>' : ''}
+        </div>
+        <div class="side-sub">${esc(acc.status || '登录正常')} · ${esc(relative(acc.lastUsed))}</div>
+        <div class="side-progress"><div class="${quotaBarClass(pct)}" style="width:${pct}%"></div></div>
+        <div class="side-quota">${esc(quotaText)}</div>
+      </div>
+      <span class="status-dot${(acc.status || '登录正常') === '登录正常' ? '' : ' bad'}"></span>
+    </div>`;
+  }).join('');
+  box.querySelectorAll('.side-account').forEach((row) => {
+    const id = row.dataset.id;
+    row.addEventListener('click', () => selectAccount(id));
+    row.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      showAccountMenu(id, e.clientX, e.clientY);
+    });
+    bindDrag(row);
+  });
+}
+
 function accountCardHTML(acc, index, detailed) {
   const isDefault = index === 0;
+  const pct = Math.max(0, Math.min(100, acc.planUsed || 0));
   let quota = '';
   if (detailed) {
     quota = `
@@ -75,16 +138,16 @@ function accountCardHTML(acc, index, detailed) {
         <div><div class="quota-label">额外额度</div>
           <div class="quota-value">${esc(acc.extraValue || quotaState)}</div></div>
       </div>
-      <div class="progress"><div style="width:${Math.max(0, Math.min(100, acc.planUsed || 0))}%"></div></div>`;
+      <div class="progress"><div class="${quotaBarClass(pct)}" style="width:${pct}%"></div></div>`;
   }
   const actions = detailed
     ? `<button class="icon-btn red" data-action="delete" title="删除账号">🗑</button>
        <button class="icon-btn" data-action="menu" title="更多操作">⋯</button>`
     : '<span class="chevron">›</span>';
   return `
-    <div class="card account-card" data-id="${acc.id}" ${detailed ? 'draggable="true" title="拖拽排序，排在最顶上的是默认账号"' : ''}>
+    <div class="card account-card${acc.id === activeAccountId ? ' is-active' : ''}" data-id="${acc.id}" ${detailed ? 'draggable="true" title="拖拽排序，排在最顶上的是默认账号"' : ''}>
       <div class="account-row">
-        <div class="logo">M</div>
+        ${avatarHTML(acc)}
         <div class="account-main">
           <div class="account-name">${esc(acc.name)}</div>
           <div class="account-sub">${esc(acc.status || '登录正常')} · ${esc(relative(acc.lastUsed))}</div>
@@ -96,27 +159,66 @@ function accountCardHTML(acc, index, detailed) {
     </div>`;
 }
 
+function overviewHTML() {
+  const normal = accounts.filter((a) => (a.status || '登录正常') === '登录正常').length;
+  const withQuota = accounts.filter((a) => typeof a.planUsed === 'number');
+  const best = withQuota.length
+    ? withQuota.reduce((m, a) => (a.planUsed < m.planUsed ? a : m))
+    : null;
+  return `
+    <div class="card">
+      <div class="card-title">账号概览</div>
+      <div class="overview-row">
+        <span>👥 共 ${accounts.length} 个账号</span>
+        <span class="${normal === accounts.length ? 'ok' : 'warn'}">${
+          normal === accounts.length ? '全部正常' : normal + ' 个正常 · ' + (accounts.length - normal) + ' 个异常'
+        }</span>
+      </div>
+      <div class="overview-row">
+        <span>📊 周额度最多</span>
+        <span class="muted">${best ? esc(best.name) + ' · 剩余 ' + (100 - best.planUsed) + '%' : '周额度读取中…'}</span>
+      </div>
+      <p class="muted" style="margin-top:8px">拖拽账号可以排序，排在最顶上的是默认账号。Ctrl+1~9 快速切换账号。</p>
+    </div>`;
+}
+
 function renderHome() {
+  const stats = $('#home-stats');
   const box = $('#home-accounts');
   if (!accounts.length) {
+    stats.innerHTML = '';
     box.innerHTML = `
       <div class="card empty">
         <div class="logo">M</div>
         <h2>尚未登录</h2>
         <p class="muted">添加账号后会显示在这里，点击任意账号直接进入。</p>
         <div class="row-gap" style="justify-content:center">
-          <button class="btn primary" id="home-go-login">前往登录</button>
+          <button class="btn primary" id="home-go-login">添加账号</button>
         </div>
       </div>`;
-    $('#home-go-login').addEventListener('click', () => switchPage('accounts'));
+    $('#home-go-login').addEventListener('click', addAccount);
     return;
   }
+  stats.innerHTML = overviewHTML();
   box.innerHTML =
     `<div class="section-title"><span class="t">全部账号</span>
-       <span class="muted">共 ${accounts.length} 个</span></div>` +
-    accounts.map((acc, i) => accountCardHTML(acc, i, false)).join('');
+       <span class="muted">共 ${accounts.length} 个 · 点击切换</span></div>` +
+    accounts.map((acc, i) => accountCardHTML(acc, i, true)).join('');
   box.querySelectorAll('.account-card').forEach((card) => {
-    card.addEventListener('click', () => openAccount(card.dataset.id));
+    const id = card.dataset.id;
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('[data-action]')) return;
+      selectAccount(id);
+    });
+    card.querySelector('[data-action="delete"]').addEventListener('click', () => confirmDelete(id));
+    card.querySelector('[data-action="menu"]').addEventListener('click', (e) => {
+      e.stopPropagation();
+      showAccountMenu(id, e.clientX, e.clientY);
+    });
+    card.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      showAccountMenu(id, e.clientX, e.clientY);
+    });
   });
 }
 
@@ -133,33 +235,13 @@ function renderAccounts() {
       </div>`;
     return;
   }
-  const normal = accounts.filter((a) => (a.status || '登录正常') === '登录正常').length;
-  const withQuota = accounts.filter((a) => typeof a.planUsed === 'number');
-  const best = withQuota.length
-    ? withQuota.reduce((m, a) => (a.planUsed < m.planUsed ? a : m))
-    : null;
-  overview.innerHTML = `
-    <div class="card">
-      <div class="card-title">账号概览</div>
-      <div class="overview-row">
-        <span>👥 共 ${accounts.length} 个账号</span>
-        <span class="${normal === accounts.length ? 'ok' : 'warn'}">${
-          normal === accounts.length ? '全部正常' : normal + ' 个正常 · ' + (accounts.length - normal) + ' 个异常'
-        }</span>
-      </div>
-      <div class="overview-row">
-        <span>📊 周额度最多</span>
-        <span class="muted">${best ? esc(best.name) + ' · 剩余 ' + (100 - best.planUsed) + '%' : '周额度读取中…'}</span>
-      </div>
-      <p class="muted" style="margin-top:8px">拖拽账号卡片可以排序，排在最顶上的是默认账号。</p>
-    </div>`;
-
+  overview.innerHTML = overviewHTML();
   list.innerHTML = accounts.map((acc, i) => accountCardHTML(acc, i, true)).join('');
   list.querySelectorAll('.account-card').forEach((card) => {
     const id = card.dataset.id;
     card.addEventListener('click', (e) => {
       if (e.target.closest('[data-action]')) return;
-      openAccount(id);
+      selectAccount(id);
     });
     card.querySelector('[data-action="delete"]').addEventListener('click', () => confirmDelete(id));
     card.querySelector('[data-action="menu"]').addEventListener('click', (e) => {
@@ -174,47 +256,73 @@ function renderAccounts() {
   });
 }
 
-function render() {
-  renderHome();
-  renderAccounts();
+function renderToolbar() {
+  const bar = $('#toolbar');
+  const showBar = currentView === 'web' || currentView === 'waitlist';
+  bar.classList.toggle('hidden', !showBar);
+  if (!showBar) return;
+  const isWaitlist = currentView === 'waitlist';
+  const acc = isWaitlist ? null : accountById(activeAccountId);
+  $('#toolbar-avatar').outerHTML = isWaitlist
+    ? '<span id="toolbar-avatar" class="avatar small" style="background:linear-gradient(135deg,#ff9f0a,#ff6482)">🕐</span>'
+    : avatarHTML(acc || { name: 'M', id: '' }, true).replace('class="avatar small"', 'id="toolbar-avatar" class="avatar small"');
+  $('#toolbar-name').textContent = isWaitlist ? '解除等候' : (acc ? acc.name : 'Muse');
+  $('#toolbar-sub').textContent = isWaitlist
+    ? '第三方解除等候网站'
+    : acc
+      ? `${acc.status || '登录正常'}${acc.planValue ? ' · 本周 ' + acc.planValue : ''}${accounts[0] && accounts[0].id === acc.id ? ' · 默认账号' : ''}`
+      : '';
+  $('#tb-quota').classList.toggle('hidden', isWaitlist);
+  $('#tb-menu').classList.toggle('hidden', isWaitlist);
+  updateNavButtons();
 }
 
-/* ================= 拖拽排序 ================= */
+function render() {
+  renderSidebar();
+  renderHome();
+  renderAccounts();
+  renderToolbar();
+  document.querySelectorAll('#sidebar-nav .nav-item[data-view]').forEach((el) =>
+    el.classList.toggle('active', el.dataset.view === currentView));
+}
+
+/* ================= 拖拽排序（侧边栏行 + 管理卡片共用） ================= */
 
 let dragId = null;
 
-function bindDrag(card) {
-  card.addEventListener('dragstart', (e) => {
-    dragId = card.dataset.id;
-    card.classList.add('dragging');
+function bindDrag(el) {
+  el.addEventListener('dragstart', (e) => {
+    dragId = el.dataset.id;
+    el.classList.add('dragging');
     e.dataTransfer.effectAllowed = 'move';
     try { e.dataTransfer.setData('text/plain', dragId); } catch (_) {}
   });
-  card.addEventListener('dragend', () => {
+  el.addEventListener('dragend', () => {
     dragId = null;
-    document.querySelectorAll('.account-card').forEach((c) =>
+    document.querySelectorAll('.dragging, .drop-before, .drop-after').forEach((c) =>
       c.classList.remove('dragging', 'drop-before', 'drop-after'));
   });
-  card.addEventListener('dragover', (e) => {
-    if (!dragId || dragId === card.dataset.id) return;
+  el.addEventListener('dragover', (e) => {
+    if (!dragId || dragId === el.dataset.id) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
-    const rect = card.getBoundingClientRect();
+    const rect = el.getBoundingClientRect();
     const after = e.clientY > rect.top + rect.height / 2;
-    card.classList.toggle('drop-after', after);
-    card.classList.toggle('drop-before', !after);
+    el.classList.toggle('drop-after', after);
+    el.classList.toggle('drop-before', !after);
   });
-  card.addEventListener('dragleave', () => {
-    card.classList.remove('drop-before', 'drop-after');
+  el.addEventListener('dragleave', () => {
+    el.classList.remove('drop-before', 'drop-after');
   });
-  card.addEventListener('drop', async (e) => {
+  el.addEventListener('drop', async (e) => {
     e.preventDefault();
-    if (!dragId || dragId === card.dataset.id) return;
-    const rect = card.getBoundingClientRect();
+    if (!dragId || dragId === el.dataset.id) return;
+    const rect = el.getBoundingClientRect();
     const after = e.clientY > rect.top + rect.height / 2;
     const from = accounts.findIndex((a) => a.id === dragId);
+    if (from < 0) return;
     const [moved] = accounts.splice(from, 1);
-    let to = accounts.findIndex((a) => a.id === card.dataset.id);
+    let to = accounts.findIndex((a) => a.id === el.dataset.id);
     if (after) to += 1;
     accounts.splice(to, 0, moved);
     dragId = null;
@@ -224,7 +332,7 @@ function bindDrag(card) {
   });
 }
 
-/* ================= 全屏打开账号 ================= */
+/* ================= 主区域切换 / 账号 webview ================= */
 
 function makeWebview(url, partition) {
   const wv = document.createElement('webview');
@@ -234,37 +342,71 @@ function makeWebview(url, partition) {
   return wv;
 }
 
-async function openAccount(id) {
+function ensureAccountView(id) {
+  let wv = accountViews.get(id);
+  if (wv) return wv;
+  wv = makeWebview(MUSE_URL, 'persist:account-' + id);
+  wv.dataset.accountId = id;
+  $('#webview-stack').appendChild(wv);
+  accountViews.set(id, wv);
+  attachQuota(wv, id);
+  ['did-navigate', 'did-navigate-in-page', 'did-finish-load', 'dom-ready'].forEach((ev) =>
+    wv.addEventListener(ev, () => { if (id === activeAccountId) updateNavButtons(); }));
+  return wv;
+}
+
+function showView(view) {
+  currentView = view;
+  $('#view-web').classList.toggle('hidden', view !== 'web' && view !== 'waitlist');
+  $('#view-home').classList.toggle('hidden', view !== 'home');
+  $('#view-accounts').classList.toggle('hidden', view !== 'accounts');
+  $('#view-about').classList.toggle('hidden', view !== 'about');
+  // webview 显隐：只显示当前账号（或解除等候），其余保活隐藏
+  accountViews.forEach((wv, id) => {
+    wv.classList.toggle('wv-hidden', !(view === 'web' && id === activeAccountId));
+  });
+  if (waitlistView) waitlistView.classList.toggle('wv-hidden', view !== 'waitlist');
+  $('#web-empty').classList.toggle('hidden', !(view === 'web' && !accounts.length));
+  render();
+  if (view === 'accounts' || view === 'home') schedulePreload();
+}
+
+async function selectAccount(id) {
   const acc = accountById(id);
   if (!acc) return;
+  activeAccountId = id;
+  ensureAccountView(id);
   acc.lastUsed = new Date().toISOString();
   await saveAccounts();
-  render();
-  openAccountId = id;
-  const holder = $('#overlay-webviews');
-  holder.innerHTML = '';
-  const wv = makeWebview(MUSE_URL, 'persist:account-' + id);
-  holder.appendChild(wv);
-  $('#overlay').classList.remove('hidden');
-  $('#fab-menu').classList.add('hidden');
-  attachQuota(wv, id);
+  showView('web');
 }
 
 function openWaitlist() {
-  openAccountId = null;
-  const holder = $('#overlay-webviews');
-  holder.innerHTML = '';
-  holder.appendChild(makeWebview(WAITLIST_URL, 'persist:waitlist'));
-  $('#overlay').classList.remove('hidden');
-  $('#fab-menu').classList.add('hidden');
+  if (!waitlistView) {
+    waitlistView = makeWebview(WAITLIST_URL, 'persist:waitlist');
+    $('#webview-stack').appendChild(waitlistView);
+    ['did-navigate', 'did-navigate-in-page', 'did-finish-load', 'dom-ready'].forEach((ev) =>
+      waitlistView.addEventListener(ev, () => { if (currentView === 'waitlist') updateNavButtons(); }));
+  }
+  showView('waitlist');
 }
 
-function closeOverlay() {
-  $('#overlay').classList.add('hidden');
-  $('#overlay-webviews').innerHTML = '';
-  openAccountId = null;
-  render();
-  schedulePreload();
+function currentWebview() {
+  if (currentView === 'waitlist') return waitlistView;
+  if (currentView === 'web' && activeAccountId) return accountViews.get(activeAccountId) || null;
+  return null;
+}
+
+function updateNavButtons() {
+  const wv = currentWebview();
+  let back = false;
+  let forward = false;
+  try {
+    if (wv && typeof wv.canGoBack === 'function') back = wv.canGoBack();
+    if (wv && typeof wv.canGoForward === 'function') forward = wv.canGoForward();
+  } catch (_) {}
+  $('#tb-back').disabled = !back;
+  $('#tb-forward').disabled = !forward;
 }
 
 /* ================= 额度 ================= */
@@ -315,7 +457,7 @@ function pollQuota(wv, accountId, isInjected) {
       if (changed) {
         acc.quotaAt = new Date().toISOString();
         await saveAccounts();
-        if (currentPage !== 'about') render();
+        render();
       }
       if (detail && detail.planLabel) stopPollQuota(accountId);
     } catch (_) {
@@ -330,14 +472,16 @@ function stopPollQuota(accountId) {
   if (t) { clearInterval(t); quotaTimers.delete(accountId); }
 }
 
-// 账号页预加载每个账号网页读额度（和 iOS 版一样），逐个错开创建避免卡顿
+// 预加载每个账号网页读额度（和 iOS 版一样），逐个错开创建避免卡顿；已打开的账号跳过
 function schedulePreload() {
-  if (currentPage !== 'accounts') return;
+  if (currentView !== 'accounts' && currentView !== 'home') return;
   clearTimeout(preloadQueueTimer);
-  const queue = accounts.filter((a) => !preloadViews.has(a.id)).map((a) => a.id);
+  const queue = accounts
+    .filter((a) => !preloadViews.has(a.id) && !accountViews.has(a.id))
+    .map((a) => a.id);
   let i = 0;
   const next = () => {
-    if (currentPage !== 'accounts' || i >= queue.length) return;
+    if ((currentView !== 'accounts' && currentView !== 'home') || i >= queue.length) return;
     ensurePreloadView(queue[i]);
     i += 1;
     preloadQueueTimer = setTimeout(next, 1500);
@@ -359,12 +503,18 @@ function refreshQuota(accountId) {
   quotaState = '加载中';
   render();
   setTimeout(() => { if (quotaState === '加载中') { quotaState = '额度暂不可用'; render(); } }, 8000);
-  const wv = ensurePreloadView(accountId);
-  try {
-    wv.reload();
-  } catch (_) {}
-  // dom-ready 后 attachQuota 会重新注入；这里再补一次轮询
-  setTimeout(() => pollQuota(wv, accountId, null), 2500);
+  const main = accountViews.get(accountId);
+  if (main) {
+    // 已打开的账号：直接在它的网页里刷新额度，不重载页面
+    main.executeJavaScript(
+      'window.__museRefreshBackendQuota && window.__museRefreshBackendQuota(true)'
+    ).catch(() => {});
+    pollQuota(main, accountId, null);
+  } else {
+    const wv = ensurePreloadView(accountId);
+    try { wv.reload(); } catch (_) {}
+    setTimeout(() => pollQuota(wv, accountId, null), 2500);
+  }
   toast('正在刷新额度…');
 }
 
@@ -414,7 +564,7 @@ function addAccount() {
     accounts.push(acc);
     await saveAccounts();
     render();
-    openAccount(acc.id);
+    selectAccount(acc.id);
   }, '会打开 Muse 官方网页登录，这个账号单独一个容器，和其他账号互不干扰。');
 }
 
@@ -442,12 +592,21 @@ function confirmDelete(id) {
   $('#modal-ok').addEventListener('click', async () => {
     hideModal();
     stopPollQuota(id);
-    const wv = preloadViews.get(id);
-    if (wv) { wv.remove(); preloadViews.delete(id); }
+    const pre = preloadViews.get(id);
+    if (pre) { pre.remove(); preloadViews.delete(id); }
+    const main = accountViews.get(id);
+    if (main) { main.remove(); accountViews.delete(id); }
+    const wasActive = activeAccountId === id;
     accounts = accounts.filter((a) => a.id !== id);
     await saveAccounts();
     await window.museAPI.clearAccountData(id);
-    render();
+    if (wasActive) {
+      activeAccountId = accounts.length ? accounts[0].id : null;
+      if (activeAccountId) { ensureAccountView(activeAccountId); showView('web'); }
+      else showView('home');
+    } else {
+      render();
+    }
     toast('账号已删除');
   });
 }
@@ -465,6 +624,7 @@ async function moveToTop(id) {
 function showAccountMenu(id, x, y) {
   const menu = $('#context-menu');
   menu.innerHTML = `
+    <button data-cmd="open">↗ 打开账号</button>
     <button data-cmd="top">⭐ 移到最上面（设为默认）</button>
     <button data-cmd="quota">↻ 刷新额度</button>
     <button data-cmd="relogin">👤 重新登录</button>
@@ -473,16 +633,20 @@ function showAccountMenu(id, x, y) {
     <button data-cmd="delete" class="danger">🗑 删除账号</button>`;
   menu.classList.remove('hidden');
   const rect = menu.getBoundingClientRect();
-  menu.style.left = Math.min(x, window.innerWidth - rect.width - 12) + 'px';
-  menu.style.top = Math.min(y, window.innerHeight - rect.height - 12) + 'px';
+  menu.style.left = Math.max(8, Math.min(x, window.innerWidth - rect.width - 12)) + 'px';
+  menu.style.top = Math.max(8, Math.min(y, window.innerHeight - rect.height - 12)) + 'px';
   menu.querySelectorAll('button').forEach((btn) => {
     btn.addEventListener('click', async () => {
       menu.classList.add('hidden');
       const cmd = btn.dataset.cmd;
-      if (cmd === 'top') moveToTop(id);
+      if (cmd === 'open') selectAccount(id);
+      else if (cmd === 'top') moveToTop(id);
       else if (cmd === 'quota') refreshQuota(id);
-      else if (cmd === 'relogin') openAccount(id);
-      else if (cmd === 'rename') renameAccount(id);
+      else if (cmd === 'relogin') {
+        await selectAccount(id);
+        const wv = accountViews.get(id);
+        if (wv) { try { wv.reload(); } catch (_) {} }
+      } else if (cmd === 'rename') renameAccount(id);
       else if (cmd === 'delete') confirmDelete(id);
       else if (cmd === 'copy') {
         try { await navigator.clipboard.writeText(id); toast('账号标识已复制'); }
@@ -574,17 +738,7 @@ async function checkUpdate() {
   }
 }
 
-/* ================= 页面切换与初始化 ================= */
-
-function switchPage(page) {
-  currentPage = page;
-  document.querySelectorAll('.nav-item').forEach((el) =>
-    el.classList.toggle('active', el.dataset.page === page));
-  document.querySelectorAll('.page').forEach((el) =>
-    el.classList.toggle('active', el.id === 'page-' + page));
-  render();
-  if (page === 'accounts') schedulePreload();
-}
+/* ================= 初始化与事件 ================= */
 
 async function init() {
   accounts = await window.museAPI.loadAccounts();
@@ -595,13 +749,23 @@ async function init() {
   $('#sidebar-version').textContent = '版本 ' + appVersion;
   $('#home-version').textContent = '版本 ' + appVersion;
   $('#about-version').textContent = '版本 ' + appVersion;
-  render();
+  if (accounts.length) {
+    // 启动直接进默认账号（顶上那个），和 Muse Switcher 一样打开就能用
+    selectAccount(accounts[0].id);
+  } else {
+    showView('home');
+  }
 }
 
-document.querySelectorAll('.nav-item').forEach((el) => {
-  el.addEventListener('click', () => switchPage(el.dataset.page));
+document.querySelectorAll('#sidebar-nav .nav-item[data-view]').forEach((el) => {
+  el.addEventListener('click', () => {
+    if (el.dataset.view === 'waitlist') openWaitlist();
+    else showView(el.dataset.view);
+  });
 });
+$('#nav-proxy').addEventListener('click', showProxySettings);
 $('#btn-add').addEventListener('click', addAccount);
+$('#btn-add-2').addEventListener('click', addAccount);
 $('#btn-proxy').addEventListener('click', showProxySettings);
 $('#btn-waitlist').addEventListener('click', openWaitlist);
 $('#btn-check-update').addEventListener('click', checkUpdate);
@@ -612,22 +776,28 @@ document.querySelectorAll('[data-link]').forEach((a) => {
   });
 });
 
-$('#fab').addEventListener('click', (e) => {
-  e.stopPropagation();
-  $('#fab-menu').classList.toggle('hidden');
+$('#tb-back').addEventListener('click', () => {
+  const wv = currentWebview();
+  if (wv) { try { wv.goBack(); } catch (_) {} }
 });
-$('#fab-refresh').addEventListener('click', () => {
-  $('#fab-menu').classList.add('hidden');
-  const wv = $('#overlay-webviews webview');
+$('#tb-forward').addEventListener('click', () => {
+  const wv = currentWebview();
+  if (wv) { try { wv.goForward(); } catch (_) {} }
+});
+$('#tb-refresh').addEventListener('click', () => {
+  const wv = currentWebview();
   if (wv) { try { wv.reload(); } catch (_) {} }
 });
-$('#fab-back').addEventListener('click', closeOverlay);
+$('#tb-quota').addEventListener('click', () => {
+  if (activeAccountId) refreshQuota(activeAccountId);
+});
+$('#tb-menu').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (activeAccountId) showAccountMenu(activeAccountId, e.clientX - 220, e.clientY + 14);
+});
 
 document.addEventListener('click', (e) => {
   if (!e.target.closest('#context-menu')) $('#context-menu').classList.add('hidden');
-  if (!e.target.closest('#fab-menu') && !e.target.closest('#fab')) {
-    $('#fab-menu').classList.add('hidden');
-  }
 });
 $('#modal-backdrop').addEventListener('click', (e) => {
   if (e.target === e.currentTarget) hideModal();
@@ -636,7 +806,15 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     hideModal();
     $('#context-menu').classList.add('hidden');
-    $('#fab-menu').classList.add('hidden');
+    return;
+  }
+  // Ctrl+1~9 按侧边栏顺序切换账号
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && /^[1-9]$/.test(e.key)) {
+    const acc = accounts[Number(e.key) - 1];
+    if (acc) {
+      e.preventDefault();
+      selectAccount(acc.id);
+    }
   }
 });
 

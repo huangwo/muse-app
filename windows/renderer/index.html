@@ -8,42 +8,84 @@
 </head>
 <body>
   <div id="layout">
-    <nav id="sidebar">
+    <!-- 左侧边栏：账号列表 + 功能入口（Muse Switcher 式桌面排版） -->
+    <aside id="sidebar">
       <div class="brand">
         <div class="logo">M</div>
-        <div>
+        <div class="brand-text">
           <div class="brand-name">Muse</div>
-          <div class="brand-sub">全屏网页版</div>
+          <div class="brand-sub">多账号切换</div>
         </div>
       </div>
-      <button class="nav-item active" data-page="home">🏠 首页</button>
-      <button class="nav-item" data-page="accounts">👤 账号</button>
-      <button class="nav-item" data-page="about">ℹ️ 关于</button>
-      <div class="sidebar-foot" id="sidebar-version"></div>
-    </nav>
 
-    <main id="content">
-      <!-- 首页 -->
-      <section id="page-home" class="page active">
+      <div class="sidebar-label">账号 <span class="muted">Ctrl+1~9 快速切换</span></div>
+      <div id="sidebar-accounts"></div>
+      <button id="btn-add" class="btn-add-account">＋ 添加账号</button>
+
+      <nav id="sidebar-nav">
+        <button class="nav-item" data-view="home">🏠 首页</button>
+        <button class="nav-item" data-view="accounts">👥 账号管理</button>
+        <button class="nav-item" id="nav-proxy">🌐 代理设置</button>
+        <button class="nav-item" data-view="waitlist">🕐 解除等候</button>
+        <button class="nav-item" data-view="about">ℹ️ 关于</button>
+      </nav>
+      <div class="sidebar-foot" id="sidebar-version"></div>
+    </aside>
+
+    <!-- 主区域 -->
+    <main id="main">
+      <!-- 顶部工具栏（账号网页 / 解除等候时显示） -->
+      <header id="toolbar" class="hidden">
+        <div class="toolbar-nav">
+          <button id="tb-back" class="tb-btn" title="后退">←</button>
+          <button id="tb-forward" class="tb-btn" title="前进">→</button>
+          <button id="tb-refresh" class="tb-btn" title="刷新">↻</button>
+        </div>
+        <div class="toolbar-title">
+          <span id="toolbar-avatar" class="avatar small"></span>
+          <div class="toolbar-title-text">
+            <div id="toolbar-name">Muse</div>
+            <div id="toolbar-sub" class="muted"></div>
+          </div>
+        </div>
+        <div class="toolbar-actions">
+          <button id="tb-quota" class="btn ghost">↻ 刷新额度</button>
+          <button id="tb-menu" class="tb-btn" title="账号操作">⋯</button>
+        </div>
+      </header>
+
+      <!-- 账号网页：每个打开过的账号一个 webview，常驻保活、切换只改显隐 -->
+      <div id="view-web" class="main-view hidden">
+        <div id="webview-stack"></div>
+        <div id="web-empty" class="empty hidden">
+          <div class="logo big">M</div>
+          <h2>还没有账号</h2>
+          <p class="muted">点左侧「＋ 添加账号」登录你的第一个 Muse 账号。</p>
+        </div>
+      </div>
+
+      <!-- 首页仪表盘 -->
+      <section id="view-home" class="main-view page">
         <div class="home-hero">
           <div class="logo big">M</div>
           <div>
             <h1>Muse</h1>
-            <p class="muted">全屏网页版 Muse，登录一次就能用</p>
+            <p class="muted">全屏网页版 Muse，左侧点账号即可切换</p>
           </div>
         </div>
+        <div id="home-stats"></div>
         <div id="home-accounts"></div>
         <p class="muted center" id="home-version"></p>
       </section>
 
-      <!-- 账号 -->
-      <section id="page-accounts" class="page">
+      <!-- 账号管理 -->
+      <section id="view-accounts" class="main-view page hidden">
         <div class="page-head">
-          <h1>账号</h1>
+          <h1>账号管理</h1>
           <div class="head-actions">
             <button id="btn-waitlist" class="btn ghost">🕐 解除等候</button>
             <button id="btn-proxy" class="btn ghost">🌐 代理</button>
-            <button id="btn-add" class="btn primary">＋ 添加账号</button>
+            <button id="btn-add-2" class="btn primary">＋ 添加账号</button>
           </div>
         </div>
         <div id="account-overview"></div>
@@ -51,7 +93,7 @@
       </section>
 
       <!-- 关于 -->
-      <section id="page-about" class="page">
+      <section id="view-about" class="main-view page hidden">
         <div class="page-head"><h1>关于</h1></div>
         <div class="card about-card">
           <div class="logo">M</div>
@@ -79,16 +121,6 @@
         </div>
       </section>
     </main>
-  </div>
-
-  <!-- 全屏账号 / 网页覆盖层 -->
-  <div id="overlay" class="hidden">
-    <div id="overlay-webviews"></div>
-    <button id="fab" title="菜单">M</button>
-    <div id="fab-menu" class="hidden">
-      <button id="fab-refresh">↻ 刷新</button>
-      <button id="fab-back" class="danger">👥 返回账号列表</button>
-    </div>
   </div>
 
   <!-- 预加载额度用的隐藏 webview 容器 -->
