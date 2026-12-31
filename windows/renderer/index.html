@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src https://api.github.com" />
+  <title>Muse</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="layout">
+    <nav id="sidebar">
+      <div class="brand">
+        <div class="logo">M</div>
+        <div>
+          <div class="brand-name">Muse</div>
+          <div class="brand-sub">全屏网页版</div>
+        </div>
+      </div>
+      <button class="nav-item active" data-page="home">🏠 首页</button>
+      <button class="nav-item" data-page="accounts">👤 账号</button>
+      <button class="nav-item" data-page="about">ℹ️ 关于</button>
+      <div class="sidebar-foot" id="sidebar-version"></div>
+    </nav>
+
+    <main id="content">
+      <!-- 首页 -->
+      <section id="page-home" class="page active">
+        <div class="home-hero">
+          <div class="logo big">M</div>
+          <div>
+            <h1>Muse</h1>
+            <p class="muted">全屏网页版 Muse，登录一次就能用</p>
+          </div>
+        </div>
+        <div id="home-accounts"></div>
+        <p class="muted center" id="home-version"></p>
+      </section>
+
+      <!-- 账号 -->
+      <section id="page-accounts" class="page">
+        <div class="page-head">
+          <h1>账号</h1>
+          <div class="head-actions">
+            <button id="btn-waitlist" class="btn ghost">🕐 解除等候</button>
+            <button id="btn-proxy" class="btn ghost">🌐 代理</button>
+            <button id="btn-add" class="btn primary">＋ 添加账号</button>
+          </div>
+        </div>
+        <div id="account-overview"></div>
+        <div id="account-list"></div>
+      </section>
+
+      <!-- 关于 -->
+      <section id="page-about" class="page">
+        <div class="page-head"><h1>关于</h1></div>
+        <div class="card about-card">
+          <div class="logo">M</div>
+          <div>
+            <div class="card-title">Muse</div>
+            <div class="muted" id="about-version">版本 …</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">升级</div>
+          <p class="muted" id="update-text">检查 GitHub 上是否有新版本。</p>
+          <div class="row-gap">
+            <button id="btn-check-update" class="btn primary">检查更新</button>
+            <button id="btn-download-update" class="btn ghost hidden">去下载新版本</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">链接</div>
+          <p><a href="#" data-link="https://github.com/huangwo/muse-app">开源仓库（GitHub）</a></p>
+          <p><a href="#" data-link="https://v.douyin.com/tXwtZT6Wh4o/">作者抖音 @慌我</a></p>
+          <p><a href="#" data-link="https://zonghengmuse.xyz">解除等候网站</a></p>
+        </div>
+        <div class="card">
+          <p class="muted">本 App 是第三方网页壳，不是 Meta 官方应用。账号登录在 Muse 官网页面内完成。解除等候网站为第三方站点，填写邮箱和验证码前请自行判断风险。</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 全屏账号 / 网页覆盖层 -->
+  <div id="overlay" class="hidden">
+    <div id="overlay-webviews"></div>
+    <button id="fab" title="菜单">M</button>
+    <div id="fab-menu" class="hidden">
+      <button id="fab-refresh">↻ 刷新</button>
+      <button id="fab-back" class="danger">👥 返回账号列表</button>
+    </div>
+  </div>
+
+  <!-- 预加载额度用的隐藏 webview 容器 -->
+  <div id="preload-pool" aria-hidden="true"></div>
+
+  <!-- 通用弹窗 -->
+  <div id="modal-backdrop" class="hidden">
+    <div id="modal"></div>
+  </div>
+
+  <!-- 右键 / 操作菜单 -->
+  <div id="context-menu" class="hidden"></div>
+
+  <div id="toast" class="hidden"></div>
+
+  <script src="quota.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
