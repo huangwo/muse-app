@@ -1,0 +1,47 @@
+# Muse Windows 版
+
+Muse 全屏网页版 Windows 壳 App，和 iOS 版同一个项目（muse-app），界面沿用 iOS 版那套，但按桌面布局排：左侧导航（首页 / 账号 / 关于）、宽内容区、账号卡片多列网格。
+
+本 App 为第三方作品，不是 Meta 官方应用。账号登录在 Muse 官网页面内完成。
+
+## 功能
+
+- 多账号隔离：每个账号一个独立的 Electron partition（`persist:account-<id>`），登录状态互不干扰
+- 首页显示全部账号，点击任意账号全屏进入；账号页拖拽卡片排序，排在最顶上的是默认账号
+- 打开账号没有加载小窗口，右下角悬浮按钮菜单：刷新 / 返回账号列表
+- 额度显示：注入与 iOS 版相同的额度脚本（改编自开源项目 muse-switcher，MIT License），读取本周免费额度和额外额度；账号页会预加载各账号网页刷新额度
+- 账号操作：添加 / 修改备注 / 移到最上面（设为默认）/ 刷新额度 / 重新登录 / 复制账号标识 / 删除（删除会清除该账号的本地会话和缓存）
+- 代理设置：启用开关、HTTP / SOCKS5、地址、端口、认证账号密码，应用到所有账号
+- 解除等候：打开 https://zonghengmuse.xyz
+- 检查更新：对比 GitHub Releases 最新版本
+
+账号数据保存在 `%APPDATA%\Muse\accounts.json`，代理等设置保存在同目录 `settings.json`。
+
+## 开发运行
+
+需要 Node.js（建议 20+）。
+
+```bash
+cd windows
+npm install
+npm start
+```
+
+## 打包
+
+```bash
+npm run dist
+```
+
+产物在 `dist/` 目录：
+
+- `Muse-Setup-<版本>-x64.exe`：NSIS 安装包（可选择安装目录，创建桌面和开始菜单快捷方式）
+- `Muse-Portable-<版本>-x64.exe`：免安装便携版
+
+打包配置在 `package.json` 的 `build` 字段：appId `com.huangwo.musewindows`，产品名 Muse。当前没有配置代码签名和自定义图标（使用 Electron 默认图标）；如需图标，把 `icon.ico` 放到 `build/` 目录并在 `build.win.icon` 指定路径。
+
+## 说明
+
+- 液态玻璃是 iOS 26 独有的系统效果，Windows 版使用深色半透明材质（亚克力风格），不冒充液态玻璃。
+- SOCKS5 代理带账号密码认证受 Chromium 限制可能不生效，HTTP 代理认证可正常使用。
+- 额度脚本注入后通过轮询 `window.__museQuotaDetail` 读取结果；网页改版时额度可能暂时读不到，不影响账号使用。
