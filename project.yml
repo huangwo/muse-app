@@ -14,8 +14,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.huangwo.museios
         PRODUCT_NAME: Muse
-        MARKETING_VERSION: "1.2.2"
-        CURRENT_PROJECT_VERSION: "5"
+        MARKETING_VERSION: "1.2.3"
+        CURRENT_PROJECT_VERSION: "6"
         TARGETED_DEVICE_FAMILY: "1,2"
         INFOPLIST_KEY_CFBundleDisplayName: Muse
         INFOPLIST_KEY_UILaunchStoryboardName: ""
