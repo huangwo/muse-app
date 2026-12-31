@@ -41,7 +41,7 @@ struct ContentView: View {
         .alert("发现新版本 \(updateVersion)", isPresented: $showUpdate) {
             Button("前往下载") {
                 dismissedUpdate = updateVersion
-                openURL(URL(string: "https://github.com/huangwo/muse-ios-app/releases/latest")!)
+                openURL(URL(string: "https://github.com/huangwo/muse-app/releases/latest")!)
             }
             Button("稍后安装", role: .cancel) { dismissedUpdate = updateVersion }
         } message: {
@@ -583,9 +583,9 @@ struct AboutView: View {
         defer { checking = false }
         do {
             let (data, _) = try await URLSession.shared.data(from: AppInfo.latestReleaseAPI)
-            let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-            let tag = (json?["tag_name"] as? String ?? "").replacingOccurrences(of: "v", with: "")
-            if let html = json?["html_url"] as? String { latestURL = URL(string: html) }
+            let list = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] ?? []; let iosRelease = list.first { ($0["tag_name"] as? String ?? "").range(of: "^v[0-9]", options: .regularExpression) != nil }
+            let tag = (iosRelease?["tag_name"] as? String ?? "").replacingOccurrences(of: "v", with: "")
+            if let html = iosRelease?["html_url"] as? String { latestURL = URL(string: html) }
             if tag.isEmpty {
                 updateText = "还没发布过新版本"
             } else if tag.compare(AppInfo.version, options: .numeric) == .orderedDescending {
@@ -639,7 +639,7 @@ extension View {
 extension ContentView {
     func checkUpdateOnLaunch() async {
         guard let (data, _) = try? await URLSession.shared.data(from: AppInfo.latestReleaseAPI),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]], let json = list.first(where: { ($0["tag_name"] as? String ?? "").range(of: "^v[0-9]", options: .regularExpression) != nil }),
               let tag = json["tag_name"] as? String else { return }
         let v = tag.replacingOccurrences(of: "v", with: "")
         if v.compare(AppInfo.version, options: .numeric) == .orderedDescending,
