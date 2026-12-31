@@ -324,8 +324,6 @@ struct FullscreenAccountView: View {
     @ObservedObject var proxy: ProxyStore
     @Environment(\.dismiss) private var dismiss
     @State private var reloadToken = 0
-    @State private var loading = true
-    @State private var slow = false
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
@@ -333,19 +331,6 @@ struct FullscreenAccountView: View {
                     dataStore: accountDataStore(id: account.id),
                     onQuota: { d in saveQuota(account.id, d) })
                 .ignoresSafeArea()
-            if loading {
-                VStack(spacing: 12) {
-                    ProgressView().scaleEffect(1.4)
-                    Text(slow ? "加载有点慢，检查网络或代理" : "正在加载 Muse…")
-                        .font(.footnote).foregroundColor(.secondary)
-                    if slow {
-                        Button("重新加载") { reloadToken += 1; slow = false; scheduleSlow() }
-                            .buttonStyle(.borderedProminent)
-                    }
-                }
-                .padding(24).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).padding(.top, 60).allowsHitTesting(slow)
-            }
             Menu {
                 Button { reloadToken += 1 } label: { Label("刷新", systemImage: "arrow.clockwise") }
                 Button(role: .destructive) { dismiss() } label: { Label("返回账号列表", systemImage: "person.2.fill") }
@@ -358,20 +343,10 @@ struct FullscreenAccountView: View {
             .padding(.trailing, 14).padding(.bottom, 26)
         }
         .statusBarHidden(true)
-        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
-            // 网页开始渲染后由额度脚本/页面变化无法感知，12 秒后自动收起遮罩
-        }
-        .onAppear { proxy.apply(to: accountDataStore(id: account.id)); scheduleSlow() }
+        .onAppear { proxy.apply(to: accountDataStore(id: account.id)) }
     }
 }
 
-extension FullscreenAccountView {
-    func scheduleSlow() {
-        loading = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { if loading { slow = true } }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { loading = false }
-    }
-}
 
 struct ProxySettingsView: View {
     @ObservedObject var proxy: ProxyStore
