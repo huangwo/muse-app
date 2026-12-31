@@ -149,6 +149,15 @@
           </div>
         </div>
         <div class="card">
+          <div class="card-title">备份</div>
+          <p class="muted">备份为 Muse 专属格式 .musebackup，包含账号和登录状态，请勿发给别人。与 iOS 版互通，可在 iPhone 和 Windows 之间迁移。</p>
+          <div class="row-gap">
+            <button id="btn-export-backup" class="btn primary"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M6 10l6-6 6 6"/><path d="M4 20h16"/></svg>导出备份</button>
+            <button id="btn-import-backup" class="btn ghost"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><path d="M6 10l6 6 6-6"/><path d="M4 20h16"/></svg>导入备份</button>
+          </div>
+          <p class="muted" id="backup-text"></p>
+        </div>
+        <div class="card">
           <div class="card-title">链接</div>
           <p><a href="#" data-link="https://github.com/huangwo/muse-app">开源仓库（GitHub）</a></p>
           <p><a href="#" data-link="https://v.douyin.com/tXwtZT6Wh4o/">作者抖音 @慌我</a></p>

@@ -766,6 +766,56 @@ async function checkUpdate() {
   }
 }
 
+/* ================= 备份导出 / 导入（与 iOS 版 .musebackup 互通） ================= */
+
+async function exportBackup() {
+  const text = $('#backup-text');
+  const btn = $('#btn-export-backup');
+  btn.disabled = true;
+  text.textContent = '导出中…';
+  try {
+    const res = await window.museAPI.exportBackup();
+    if (res && res.ok) {
+      text.textContent = '导出成功，共 ' + res.count + ' 个账号（含登录状态）';
+      toast('备份导出成功');
+    } else if (res && res.canceled) {
+      text.textContent = '';
+    } else {
+      text.textContent = '导出失败' + (res && res.error ? '：' + res.error : '');
+    }
+  } catch (_) {
+    text.textContent = '导出失败';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function importBackup() {
+  const text = $('#backup-text');
+  const btn = $('#btn-import-backup');
+  btn.disabled = true;
+  text.textContent = '导入中…';
+  try {
+    const res = await window.museAPI.importBackup();
+    if (res && res.ok) {
+      if (Array.isArray(res.accounts)) accounts = res.accounts;
+      render();
+      text.textContent = res.count > 0
+        ? '导入成功，新增 ' + res.count + ' 个账号，登录状态已恢复'
+        : '导入完成，没有新账号（已有的账号已恢复登录状态）';
+      toast('备份导入成功');
+    } else if (res && res.canceled) {
+      text.textContent = '';
+    } else {
+      text.textContent = '导入失败' + (res && res.error ? '：' + res.error : '');
+    }
+  } catch (_) {
+    text.textContent = '导入失败';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 /* ================= 初始化与事件 ================= */
 
 async function init() {
@@ -797,6 +847,8 @@ $('#btn-add-2').addEventListener('click', addAccount);
 $('#btn-proxy').addEventListener('click', showProxySettings);
 $('#btn-waitlist').addEventListener('click', openWaitlist);
 $('#btn-check-update').addEventListener('click', checkUpdate);
+$('#btn-export-backup').addEventListener('click', exportBackup);
+$('#btn-import-backup').addEventListener('click', importBackup);
 document.querySelectorAll('[data-link]').forEach((a) => {
   a.addEventListener('click', (e) => {
     e.preventDefault();
