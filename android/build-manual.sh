@@ -14,7 +14,7 @@ $BT/aapt2 compile --dir $W/deps/core/res -o $W/out/res-core.zip 2>/dev/null || t
 $BT/aapt2 link -o $W/out/base.apk -I $SDK/platforms/android-34/android.jar \
   --manifest $APP/app/src/main/AndroidManifest.xml \
   --java $W/out/gen --min-sdk-version 26 --target-sdk-version 34 \
-  --version-code 1 --version-name 1.0.0 \
+  --version-code 2 --version-name 1.1.0 \
   $W/out/res.zip $W/out/res-webkit.zip $W/out/res-core.zip
 CP=$SDK/platforms/android-34/android.jar:$W/deps/webkit/classes.jar:$W/deps/core/classes.jar:$W/deps/annotation.jar:$W/deps/collection.jar
 find $APP/app/src/main/java $W/out/gen -name '*.java' > $W/out/sources.txt
@@ -31,7 +31,7 @@ if [ ! -f $W/debug.keystore ]; then
 fi
 mkdir -p $APP/dist
 $BT/apksigner sign --ks $W/debug.keystore --ks-pass pass:android --key-pass pass:android \
-  --out $APP/dist/Muse-1.0.0-android.apk $W/out/aligned.apk
-$BT/apksigner verify --verbose $APP/dist/Muse-1.0.0-android.apk
-$BT/aapt2 dump badging $APP/dist/Muse-1.0.0-android.apk | head -5
+  --out $APP/dist/Muse-1.1.0-android.apk $W/out/aligned.apk
+$BT/apksigner verify --verbose $APP/dist/Muse-1.1.0-android.apk
+$BT/aapt2 dump badging $APP/dist/Muse-1.1.0-android.apk | head -5
 ls -lh $APP/dist/
