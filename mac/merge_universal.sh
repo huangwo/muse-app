@@ -21,14 +21,32 @@ while IFS= read -r -d '' x86_file; do
   out_file="$OUT_APP/$rel"
   arm_file="$ARM_APP/$rel"
   if [ -f "$arm_file" ] && is_macho "$x86_file" && is_macho "$arm_file"; then
-    # 已是双架构则跳过
-    if lipo -archs "$arm_file" | grep -q "x86_64"; then
+    arm_archs="$(lipo -archs "$arm_file" 2>/dev/null || true)"
+    x86_archs="$(lipo -archs "$x86_file" 2>/dev/null || true)"
+    # 两边架构完全相同（如 Frameworks/Python 两边都是 x86_64）直接保留一份
+    if [ "$arm_archs" = "$x86_archs" ]; then
       continue
     fi
-    tmp="$(mktemp)"
-    lipo -create "$arm_file" "$x86_file" -output "$tmp"
+    # 抽取单架构切片再合并，避免 universal 文件重复切片报错
+    tmp_arm="$(mktemp)"; tmp_x86="$(mktemp)"; tmp="$(mktemp)"
+    if echo "$arm_archs" | grep -qw "arm64"; then
+      lipo "$arm_file" -thin arm64 -output "$tmp_arm" 2>/dev/null || cp "$arm_file" "$tmp_arm"
+    else
+      cp "$arm_file" "$tmp_arm"
+    fi
+    if echo "$x86_archs" | grep -qw "x86_64"; then
+      lipo "$x86_file" -thin x86_64 -output "$tmp_x86" 2>/dev/null || cp "$x86_file" "$tmp_x86"
+    else
+      cp "$x86_file" "$tmp_x86"
+    fi
+    if [ "$(lipo -archs "$tmp_arm" 2>/dev/null)" = "$(lipo -archs "$tmp_x86" 2>/dev/null)" ]; then
+      rm -f "$tmp_arm" "$tmp_x86" "$tmp"
+      continue
+    fi
+    lipo -create "$tmp_arm" "$tmp_x86" -output "$tmp"
     chmod +x "$tmp" || true
     mv "$tmp" "$out_file"
+    rm -f "$tmp_arm" "$tmp_x86"
   elif [ ! -e "$out_file" ]; then
     mkdir -p "$(dirname "$out_file")"
     cp -R "$x86_file" "$out_file"
