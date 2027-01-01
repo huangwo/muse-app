@@ -53,8 +53,14 @@ while IFS= read -r -d '' x86_file; do
   fi
 done < <(find "$X86_APP" -type f -print0)
 
-# ad-hoc 签名（无开发者证书时也能在本机运行；首次打开需右键→打开）
-codesign --force --deep --sign - "$OUT_APP"
+# 删除 Frameworks 里的 dist-info 元数据目录（codesign --deep 会因它报错）
+find "$OUT_APP/Contents/Frameworks" -maxdepth 2 -name "*.dist-info" -type d -exec rm -rf {} + 2>/dev/null || true
+# ad-hoc 签名：先逐个签嵌套 Mach-O，再签 app 本体（不用 --deep）
+find "$OUT_APP/Contents" -type f \( -name "*.dylib" -o -name "*.so" \) -print0 |
+  while IFS= read -r -d '' lib; do
+    codesign --force --sign - "$lib" 2>/dev/null || true
+  done
+codesign --force --sign - "$OUT_APP"
 
 echo "合并完成: $OUT_APP"
 MAIN_EXE="$OUT_APP/Contents/MacOS/CodexVoiceIsland"
