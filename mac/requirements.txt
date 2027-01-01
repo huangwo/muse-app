@@ -1,0 +1,7 @@
+# macOS 双芯片（Apple Silicon arm64 / Intel x86_64），Python 3.11 / 3.12
+PySide6-Essentials>=6.8,<7
+numpy>=1.26,<3
+sounddevice>=0.5,<1
+faster-whisper>=1.1,<2
+pyobjc-framework-Cocoa>=10,<12
+pyobjc-framework-Quartz>=10,<12
