@@ -60,7 +60,7 @@ find "$OUT_APP/Contents" -type f \( -name "*.dylib" -o -name "*.so" \) -print0 |
   while IFS= read -r -d '' lib; do
     codesign --force --sign - "$lib" 2>/dev/null || true
   done
-codesign --force --sign - "$OUT_APP"
+codesign --force --deep --sign - "$OUT_APP" || codesign --force --sign - "$OUT_APP"
 
 echo "合并完成: $OUT_APP"
 MAIN_EXE="$OUT_APP/Contents/MacOS/CodexVoiceIsland"
