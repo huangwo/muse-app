@@ -1,0 +1,113 @@
+name: Build Codex Voice Island macOS Universal
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "mac/**"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-14        # Apple Silicon arm64
+            arch: arm64
+          - runner: macos-13        # Intel x86_64
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        working-directory: mac
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install "pyinstaller>=6,<7"
+
+      - name: Build app (${{ matrix.arch }})
+        working-directory: mac
+        run: |
+          pyinstaller --noconfirm CodexVoiceIsland.spec
+          lipo -archs "dist/Codex语音岛.app/Contents/MacOS/CodexVoiceIsland"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ matrix.arch }}
+          path: mac/dist/Codex语音岛.app
+          if-no-files-found: error
+
+  universal:
+    needs: build
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-arm64
+          path: arm64.app
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-x86_64
+          path: x86_64.app
+
+      - name: Merge into Universal app
+        run: |
+          chmod +x mac/merge_universal.sh
+          # artifact 解压后可能是 arm64.app/Codex语音岛.app，统一找到 .app 根
+          ARM="$(find arm64.app -mindepth 1 -maxdepth 2 -name '*.app' -type d | head -1)"
+          X86="$(find x86_64.app -mindepth 1 -maxdepth 2 -name '*.app' -type d | head -1)"
+          ARM="${ARM:-arm64.app}"; X86="${X86:-x86_64.app}"
+          echo "arm: $ARM  x86: $X86"
+          ./mac/merge_universal.sh "$ARM" "$X86" "Codex语音岛.app"
+
+      - name: Verify dual-chip
+        run: |
+          archs="$(lipo -archs "Codex语音岛.app/Contents/MacOS/CodexVoiceIsland")"
+          echo "archs: $archs"
+          echo "$archs" | grep -q "arm64"
+          echo "$archs" | grep -q "x86_64"
+          codesign --verify --deep --strict "Codex语音岛.app" || true
+
+      - name: Package DMG and zip
+        run: |
+          mkdir -p dmg_root
+          cp -R "Codex语音岛.app" dmg_root/
+          ln -s /Applications dmg_root/Applications
+          hdiutil create -volname "Codex语音岛" -srcfolder dmg_root \
+            -ov -format UDZO "CodexVoiceIsland-1.0.0-universal.dmg"
+          ditto -c -k --keepParent "Codex语音岛.app" \
+            "CodexVoiceIsland-1.0.0-universal.zip"
+          ls -lh CodexVoiceIsland-1.0.0-universal.*
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CodexVoiceIsland-universal
+          path: |
+            CodexVoiceIsland-1.0.0-universal.dmg
+            CodexVoiceIsland-1.0.0-universal.zip
+
+      - name: Publish release
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create codex-voice-mac-v1.0.0 \
+            CodexVoiceIsland-1.0.0-universal.dmg \
+            CodexVoiceIsland-1.0.0-universal.zip \
+            --title "Codex语音岛 macOS v1.0.0（双芯片 Universal）" \
+            --notes "macOS 版 Codex 语音岛，一个包同时支持 Apple Silicon（M 系列）和 Intel 芯片。未签名：首次打开请右键点 App → 打开。需要授权麦克风和辅助功能（粘贴文字用）。首次运行联网下载约 75MB 中文识别模型。" \
+          || gh release upload codex-voice-mac-v1.0.0 \
+            CodexVoiceIsland-1.0.0-universal.dmg \
+            CodexVoiceIsland-1.0.0-universal.zip --clobber
