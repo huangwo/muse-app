@@ -13,8 +13,26 @@ from PySide6.QtCore import QObject, QRectF, QThread, QTimer, Qt, Signal, Slot
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QApplication, QMenu, QWidget
 
+import autostart
 import mac_insert
 from recorder import Recorder
+
+APP_SUPPORT_DIR = os.path.expanduser(
+    "~/Library/Application Support/CodexVoiceIsland")
+FIRST_LAUNCH_MARKER = os.path.join(APP_SUPPORT_DIR, ".first-launch-done")
+
+
+def setup_first_launch():
+    """首次运行默认开启开机自启动，之后尊重用户在菜单里的选择。"""
+    if os.path.isfile(FIRST_LAUNCH_MARKER):
+        return
+    try:
+        os.makedirs(APP_SUPPORT_DIR, exist_ok=True)
+        autostart.enable()
+        with open(FIRST_LAUNCH_MARKER, "w", encoding="utf-8") as f:
+            f.write("1")
+    except Exception:
+        pass
 
 FONT = "PingFang SC"
 
@@ -219,8 +237,21 @@ class Island(QWidget):
                 menu.addAction("授权辅助功能（粘贴需要）",
                                lambda: mac_insert.accessibility_trusted(
                                    prompt=True))
+            autostart_action = menu.addAction("开机自启动")
+            autostart_action.setCheckable(True)
+            autostart_action.setChecked(autostart.is_enabled())
+            autostart_action.toggled.connect(self.toggle_autostart)
+            menu.addSeparator()
             menu.addAction("退出", QApplication.instance().quit)
             menu.exec(event.globalPosition().toPoint())
+
+    def toggle_autostart(self, checked):
+        ok = autostart.enable() if checked else autostart.disable()
+        if ok:
+            self.show_notice(
+                "已开启开机自启动" if checked else "已关闭开机自启动", 4)
+        else:
+            self.show_notice("开机自启动设置失败，请重试", 6)
 
     def discard_text(self):
         self.last_text = ""
@@ -339,6 +370,7 @@ def main():
         return 0
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(True)
+    setup_first_launch()
     island = Island()
     island.show()
     if "--smoke-test" in sys.argv:
