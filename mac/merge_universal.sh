@@ -60,7 +60,8 @@ find "$OUT_APP/Contents" -type f \( -name "*.dylib" -o -name "*.so" \) -print0 |
   while IFS= read -r -d '' lib; do
     codesign --force --sign - "$lib" 2>/dev/null || true
   done
-codesign --force --deep --sign - "$OUT_APP" || codesign --force --sign - "$OUT_APP"
+codesign --force --sign - "$OUT_APP/Contents/MacOS/CodexVoiceIsland" 2>/dev/null || true
+codesign --force --deep --sign - "$OUT_APP" 2>/dev/null || codesign --force --sign - "$OUT_APP" 2>/dev/null || echo "警告: app bundle ad-hoc 签名未完全通过，主程序与库已单独签名"
 
 echo "合并完成: $OUT_APP"
 MAIN_EXE="$OUT_APP/Contents/MacOS/CodexVoiceIsland"
